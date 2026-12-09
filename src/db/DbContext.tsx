@@ -1,7 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DateStr } from '../lib/dates';
-import type { Completion, CompletionSource, Habit } from '../domain/types';
+import type { Wallet } from '../domain/economy';
+import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/types';
+import { loadWallet } from './economyRepo';
 import type { PurrsistDB } from './db';
 
 const DbContext = createContext<PurrsistDB | null>(null);
@@ -54,4 +56,16 @@ const EMPTY_DAYS: ReadonlyMap<DateStr, CompletionSource> = new Map();
 
 export function daysFor(index: DoneIndex, habitId: string): ReadonlyMap<DateStr, CompletionSource> {
   return index.get(habitId) ?? EMPTY_DAYS;
+}
+
+/** Fish, clovers and cards, summed live from the records. `undefined` while loading. */
+export function useWallet(): Wallet | undefined {
+  const db = useDb();
+  return useLiveQuery(() => db.transaction('r', db.checkIns, db.completions, db.ledger, () => loadWallet(db)), [db]);
+}
+
+/** Dates with a live check-in (on time or backfilled). `undefined` while loading. */
+export function useCheckIns(): CheckIn[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.checkIns.toArray()).filter((c) => c.deletedAt === null), [db]);
 }

@@ -4,7 +4,12 @@ export type DomainErrorCode =
   | 'start-invalid'
   | 'start-after-records'
   | 'habit-not-found'
-  | 'day-not-markable';
+  | 'day-not-markable'
+  | 'no-card'
+  | 'max-cards'
+  | 'not-enough-fish'
+  | 'already-checked-in'
+  | 'nothing-to-fill';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router';
 import {
   ArchiveRestore,
   CircleCheck,
   CircleDashed,
   Download,
+  FileAudio,
   MonitorDown,
   Moon,
   ShieldCheck,
@@ -12,7 +14,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { playAmbient, setAmbientVolume, stopAmbient, useAmbient } from '../audio/ambient';
+import { loadTrack, MAX_TRACK_BYTES, removeTrack, saveTrack } from '../audio/mediaStore';
+import { AMBIENT_SOURCES, getSoundSettings, updateSoundSettings, useSoundSettings, type AmbientSource } from '../audio/settings';
 import { useReportError } from '../components/habit/useReportError';
+import { Switch } from '../components/ui/Switch';
 import { Button, IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
@@ -47,6 +53,7 @@ export function SettingsPage() {
       <h1 className="pixel pixel-36 mb-8 text-ink">{t('settings.title')}</h1>
       <div className="flex flex-col gap-8">
         <AppearanceSection />
+        <SoundSection />
         <AppSection />
         <DataSection />
         <ArchivedSection habits={archived} />
@@ -92,6 +99,151 @@ function AppearanceSection() {
             </button>
           ))}
         </div>
+      </div>
+    </Section>
+  );
+}
+
+function SoundSection() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const reportError = useReportError();
+  const settings = useSoundSettings();
+  const { playing } = useAmbient();
+  const track = useLiveQuery(loadTrack);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const ids = { sfx: useId(), sfxHelp: useId(), auto: useId(), autoHelp: useId(), volume: useId(), url: useId() };
+  const [url, setUrl] = useState(settings.musicUrl);
+
+  const pick = async (source: AmbientSource) => {
+    updateSoundSettings({ ambient: source });
+    // Switching while something plays swaps the sound right away.
+    if (playing) {
+      const result = await playAmbient(source);
+      if (result === 'no-file') toast({ message: t('sound.noFile'), tone: 'error' });
+    }
+  };
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      if (file.size > MAX_TRACK_BYTES) {
+        toast({ message: t('sound.tooLarge'), tone: 'error' });
+        return;
+      }
+      await saveTrack(file);
+      updateSoundSettings({ ambient: 'custom' });
+      toast({ message: t('sound.imported', { name: file.name }) });
+      if (playing) await playAmbient('custom');
+    } catch (error) {
+      reportError(error);
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <Section title={t('sound.title')}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p id={ids.sfx} className="text-sm font-medium text-ink">{t('sound.sfx')}</p>
+          <p id={ids.sfxHelp} className="mt-0.5 text-[13px] text-ink-3">{t('sound.sfxHelp')}</p>
+        </div>
+        <Switch checked={settings.sfx} onChange={(sfx) => updateSoundSettings({ sfx })} labelledBy={ids.sfx} describedBy={ids.sfxHelp} />
+      </div>
+
+      <div className="mt-5 border-t border-line pt-5">
+        <p className="text-sm font-medium text-ink">{t('sound.ambient')}</p>
+        <div role="radiogroup" aria-label={t('sound.ambient')} className="mt-3 flex flex-wrap gap-2">
+          {AMBIENT_SOURCES.map((source) => (
+            <button
+              key={source}
+              type="button"
+              role="radio"
+              aria-checked={settings.ambient === source}
+              onClick={() => void pick(source)}
+              className={`rounded-lg border px-3 py-1.5 text-[13px] font-medium transition ${
+                settings.ambient === source
+                  ? 'border-accent bg-accent-soft text-ink'
+                  : 'border-line bg-surface-2 text-ink-2 hover:border-line-strong hover:text-ink'
+              }`}
+            >
+              {t(`sound.source.${source}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant={playing ? 'secondary' : 'primary'} size="sm" onClick={async () => {
+            if (playing) return stopAmbient();
+            const result = await playAmbient(settings.ambient);
+            if (result === 'blocked') toast({ message: t('sound.blocked'), tone: 'error' });
+            if (result === 'no-file') toast({ message: t('sound.noFile'), tone: 'error' });
+          }}>
+            {playing ? t('sound.stop') : t('sound.play')}
+          </Button>
+          <label htmlFor={ids.volume} className="text-[13px] text-ink-2">{t('sound.volume')}</label>
+          <input
+            id={ids.volume}
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={settings.volume}
+            onChange={(e) => {
+              const volume = Number(e.target.value);
+              updateSoundSettings({ volume });
+              setAmbientVolume(volume);
+            }}
+            className="w-36 accent-[var(--accent)]"
+          />
+          <span className="w-10 text-[13px] tabular-nums text-ink-3">{Math.round(settings.volume * 100)}%</span>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+          <FileAudio size={16} className="shrink-0 text-ink-3" />
+          <p className="min-w-0 flex-1 truncate text-[13px] text-ink-2">{track ? track.name : t('sound.importHelp')}</p>
+          <Button size="sm" onClick={() => fileRef.current?.click()}>
+            {t('sound.import')}
+          </Button>
+          {track ? (
+            <Button size="sm" variant="ghost" onClick={async () => {
+              if (playing === 'custom') stopAmbient();
+              await removeTrack();
+              if (settings.ambient === 'custom') updateSoundSettings({ ambient: 'lofi' });
+            }}>
+              {t('sound.remove')}
+            </Button>
+          ) : null}
+          <input ref={fileRef} type="file" accept="audio/*" className="hidden" onChange={(e) => void importFile(e.target.files?.[0])} />
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-start justify-between gap-4 border-t border-line pt-5">
+        <div>
+          <p id={ids.auto} className="text-sm font-medium text-ink">{t('sound.autoplay')}</p>
+          <p id={ids.autoHelp} className="mt-0.5 text-[13px] text-ink-3">{t('sound.autoplayHelp')}</p>
+        </div>
+        <Switch checked={settings.autoplay} onChange={(autoplay) => updateSoundSettings({ autoplay })} labelledBy={ids.auto} describedBy={ids.autoHelp} />
+      </div>
+
+      <div className="mt-5 border-t border-line pt-5">
+        <label htmlFor={ids.url} className="text-sm font-medium text-ink">{t('sound.musicUrl')}</label>
+        <p className="mt-0.5 text-[13px] text-ink-3">{t('sound.musicUrlHelp')}</p>
+        <input
+          id={ids.url}
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          onBlur={() => {
+            // Only http(s) links are kept; show what was actually saved.
+            updateSoundSettings({ musicUrl: url.trim() });
+            setUrl(getSoundSettings().musicUrl);
+          }}
+          className="mt-2 h-10 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition placeholder:text-ink-3 focus:border-accent pointer-coarse:text-base"
+        />
       </div>
     </Section>
   );

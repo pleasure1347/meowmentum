@@ -1,6 +1,7 @@
-import { House, Settings } from 'lucide-react';
+import { House, Settings, Volume2, VolumeX } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useI18n, type MessageKey } from '../i18n';
+import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
 import { Clover } from './pixel/Clover';
 
 const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean }[] = [
@@ -15,6 +16,22 @@ function Brand() {
       <Clover scale={2} />
       <span className="pixel pixel-24 text-ink">{t('app.name')}</span>
     </Link>
+  );
+}
+
+function MobileSoundButton() {
+  const { t } = useI18n();
+  const { playing, toggle } = useToggleAmbient();
+  return (
+    <button
+      type="button"
+      onClick={() => void toggle()}
+      aria-pressed={playing !== null}
+      aria-label={playing ? t('sound.stop') : t('sound.play')}
+      className={`grid size-10 place-items-center rounded-xl transition ${playing ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-surface-2'}`}
+    >
+      {playing ? <Volume2 size={20} /> : <VolumeX size={20} />}
+    </button>
   );
 }
 
@@ -49,11 +66,16 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto border-t border-line pt-4">
+          <SoundToggle />
+        </div>
       </aside>
 
       {/* Mobile header: settings lives behind the gear (SPEC §10) */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-page/85 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
         <Brand />
+        <div className="flex items-center gap-1">
+          <MobileSoundButton />
         <NavLink
           to="/settings"
           aria-label={t('nav.settings')}
@@ -63,6 +85,7 @@ export function Layout() {
         >
           <Settings size={20} />
         </NavLink>
+        </div>
       </header>
 
       <main className="min-w-0 flex-1">

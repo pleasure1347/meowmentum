@@ -12,12 +12,28 @@ import {
   type HabitInput,
 } from './habitsRepo';
 import { completionId, setDayDone } from './completionsRepo';
+import { checkIn, loadWallet } from './economyRepo';
 import { BackupError, createBackup, parseBackup, restoreBackup } from './backup';
 import { pickPinned } from '../domain/pinned';
 import { DomainError } from '../domain/errors';
 
 const TODAY = '2026-12-09';
 let db: PurrsistDB;
+
+/** Hand out backfill cards directly (as if bought earlier). */
+const grantCards = (n: number) =>
+  db.ledger.put({
+    id: crypto.randomUUID(),
+    kind: 'card-buy',
+    fish: 0,
+    clovers: 0,
+    cards: n,
+    date: TODAY,
+    ref: null,
+    createdAt: 0,
+    updatedAt: 0,
+    deletedAt: null,
+  });
 
 const input = (over: Partial<HabitInput> = {}): HabitInput => ({
   name: 'Read',
@@ -73,6 +89,7 @@ describe('habits', () => {
 
   it('refuses to move the start date past recorded days', async () => {
     const a = await createHabit(db, input(), TODAY);
+    await grantCards(1);
     await setDayDone(db, a.id, '2026-12-03', true, TODAY);
     await expect(updateHabit(db, a.id, input({ startDate: '2026-12-05' }), TODAY)).rejects.toMatchObject({
       code: 'start-after-records',
@@ -99,6 +116,7 @@ describe('habits', () => {
 describe('setDayDone', () => {
   it('records the source by day kind', async () => {
     const h = await createHabit(db, input({ nextDayConfirm: true }), TODAY);
+    await grantCards(1);
     expect(await setDayDone(db, h.id, TODAY, true, TODAY)).toBe('on-time');
     expect(await setDayDone(db, h.id, '2026-12-08', true, TODAY)).toBe('next-day');
     expect(await setDayDone(db, h.id, '2026-12-05', true, TODAY)).toBe('backfill');
@@ -127,6 +145,7 @@ describe('setDayDone', () => {
     const h = await createHabit(db, input(), '2026-12-08');
     await setDayDone(db, h.id, '2026-12-08', true, '2026-12-08');
     await setDayDone(db, h.id, '2026-12-08', false, TODAY);
+    await grantCards(1);
     expect(await setDayDone(db, h.id, '2026-12-08', true, TODAY)).toBe('backfill');
   });
 });
@@ -135,6 +154,8 @@ describe('backup', () => {
   it('round-trips through JSON exactly', async () => {
     const h = await createHabit(db, input({ name: 'Water' }), TODAY);
     await setDayDone(db, h.id, TODAY, true, TODAY);
+    await grantCards(2);
+    await checkIn(db, TODAY, () => 0);
     const json = JSON.parse(JSON.stringify(await createBackup(db)));
     const backup = parseBackup(json);
 
@@ -143,6 +164,7 @@ describe('backup', () => {
     await restoreBackup(other, backup);
     expect((await other.habits.toArray()).map((x) => x.name)).toEqual(['Water']);
     expect(await other.completions.count()).toBe(1);
+    expect(await loadWallet(other)).toEqual(await loadWallet(db));
     await other.delete();
   });
 
@@ -171,5 +193,7 @@ describe('backup validation edge', () => {
   it('accepts a backup without the optional kv table', () => {
     const b = parseBackup({ app: 'purrsist', schemaVersion: 1, exportedAt: 'x', data: { habits: [], completions: [] } });
     expect(b.data.kv).toEqual([]);
+    expect(b.data.checkIns).toEqual([]);
+    expect(b.data.ledger).toEqual([]);
   });
 });
