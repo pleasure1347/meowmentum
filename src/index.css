@@ -1,0 +1,261 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Theme tokens. Components use semantic utilities (bg-surface, text-ink-2…);
+   values swap per [data-theme]. Habit colors are validated for CVD separation
+   in both modes (see src/domain/habitColors.ts).
+   ------------------------------------------------------------------------ */
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-clover: var(--clover);
+  --color-clover-deep: var(--clover-deep);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --font-sans: 'Inter Variable', 'Noto Sans SC Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0c0914;
+  --surface: #15111f;
+  --surface-2: #1d1729;
+  --surface-3: #272036;
+  --line: #2a2340;
+  --line-strong: #3b3157;
+  --ink: #efeaf9;
+  --ink-2: #a99fc4;
+  --ink-3: #7a7196;
+  --accent: #a78bfa;
+  --accent-strong: #8b5cf6;
+  --accent-soft: rgb(167 139 250 / 0.14);
+  --on-accent: #160f26;
+  --clover: #5fd38d;
+  --clover-deep: #2f8f5b;
+  --clover-off: #2c2442;
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.12);
+  --glow: rgb(139 92 246 / 0.16);
+
+  --habit-violet: #9887ef;
+  --habit-orange: #e76624;
+  --habit-aqua: #00a888;
+  --habit-yellow: #d28e05;
+  --habit-magenta: #e24d8b;
+  --habit-green: #0aac23;
+  --habit-blue: #338ced;
+  --habit-red: #eb6263;
+  --on-habit-violet: #160f26;
+  --on-habit-orange: #160f26;
+  --on-habit-aqua: #160f26;
+  --on-habit-yellow: #160f26;
+  --on-habit-magenta: #160f26;
+  --on-habit-green: #160f26;
+  --on-habit-blue: #160f26;
+  --on-habit-red: #160f26;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --page: #f5f3fa;
+  --surface: #ffffff;
+  --surface-2: #f2eff9;
+  --surface-3: #e8e3f4;
+  --line: #e3ddf0;
+  --line-strong: #cfc6e6;
+  --ink: #1c1530;
+  --ink-2: #5d5577;
+  --ink-3: #8b84a3;
+  --accent: #7c3aed;
+  --accent-strong: #6d28d9;
+  --accent-soft: rgb(124 58 237 / 0.1);
+  --on-accent: #ffffff;
+  --clover: #1f9d55;
+  --clover-deep: #17723f;
+  --clover-off: #e3ddf0;
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.08);
+  --glow: rgb(124 58 237 / 0.1);
+
+  --habit-violet: #6a4ce2;
+  --habit-orange: #f47230;
+  --habit-aqua: #00b894;
+  --habit-yellow: #f2a600;
+  --habit-magenta: #ee7fac;
+  --habit-green: #008a17;
+  --habit-blue: #257de0;
+  --habit-red: #ec4647;
+  --on-habit-violet: #ffffff;
+  --on-habit-orange: #160f26;
+  --on-habit-aqua: #160f26;
+  --on-habit-yellow: #160f26;
+  --on-habit-magenta: #160f26;
+  --on-habit-green: #ffffff;
+  --on-habit-blue: #160f26;
+  --on-habit-red: #160f26;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    -webkit-tap-highlight-color: transparent;
+    /* Reserve the scrollbar's space so content doesn't jump when it appears. */
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--ink-3) transparent;
+  }
+
+  /* The page behind an open modal stays put. */
+  html:has(dialog.modal[open]) {
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100dvh;
+    background-image: radial-gradient(60rem 28rem at 50% -12rem, var(--glow), transparent 70%);
+    background-repeat: no-repeat;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
+/* Pixel font (Fusion Pixel, OFL). It is drawn on a 12px grid, so only sizes
+   that are multiples of 12 stay crisp: use `pixel pixel-24` etc. */
+@utility pixel {
+  font-family: 'Fusion Pixel 12px Proportional SC', 'Noto Sans SC Variable', monospace;
+  font-weight: 400;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+@utility pixel-12 {
+  font-size: 12px;
+  line-height: 16px;
+}
+@utility pixel-24 {
+  font-size: 24px;
+  line-height: 28px;
+}
+@utility pixel-36 {
+  font-size: 36px;
+  line-height: 40px;
+}
+@utility pixel-48 {
+  font-size: 48px;
+  line-height: 48px;
+}
+@utility pixel-72 {
+  font-size: 72px;
+  line-height: 72px;
+}
+
+/* Native <dialog> card with enter/exit transitions. Taller-than-screen content
+   scrolls inside the card, so the footer buttons stay reachable. */
+dialog.modal {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.5);
+  max-width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    overlay 160ms ease allow-discrete,
+    display 160ms ease allow-discrete;
+}
+dialog.modal[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog.modal[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+dialog.modal::backdrop {
+  background: rgb(6 4 12 / 0);
+  backdrop-filter: blur(0);
+  transition:
+    background 160ms ease,
+    backdrop-filter 160ms ease,
+    overlay 160ms ease allow-discrete,
+    display 160ms ease allow-discrete;
+}
+dialog.modal[open]::backdrop {
+  background: rgb(6 4 12 / 0.6);
+  backdrop-filter: blur(3px);
+}
+@starting-style {
+  dialog.modal[open]::backdrop {
+    background: rgb(6 4 12 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
+/* Floating "z z" above the sleeping cat. */
+@keyframes float-z {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(10px, -22px);
+    opacity: 0;
+  }
+}
+.float-z {
+  animation: float-z 2.8s ease-in infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-z {
+    animation: none;
+    opacity: 0.8;
+  }
+  dialog.modal,
+  dialog.modal::backdrop {
+    transition: none;
+  }
+}

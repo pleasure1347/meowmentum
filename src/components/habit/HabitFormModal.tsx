@@ -1,0 +1,195 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
+import { useDb } from '../../db/DbContext';
+import { createHabit, updateHabit, type HabitInput } from '../../db/habitsRepo';
+import { DomainError } from '../../domain/errors';
+import { HABIT_COLORS, habitColorVar, habitOnColorVar, type HabitColor } from '../../domain/habitColors';
+import { HABIT_NAME_MAX } from '../../domain/habitDays';
+import type { Habit } from '../../domain/types';
+import { useI18n, type MessageKey } from '../../i18n';
+import { useToday } from '../../lib/today';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { Switch } from '../ui/Switch';
+import { useReportError } from './useReportError';
+
+interface HabitFormModalProps {
+  /** Edit this habit; omit to create a new one. */
+  habit?: Habit;
+  /** Color preselected for a new habit. */
+  defaultColor: HabitColor;
+  onClose: () => void;
+  onSaved?: (habit: Habit | null) => void;
+}
+
+type FieldErrors = Partial<Record<'name' | 'startDate', string>>;
+
+export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitFormModalProps) {
+  const db = useDb();
+  const today = useToday();
+  const { t } = useI18n();
+  const reportError = useReportError();
+  const ids = { name: useId(), start: useId(), nextDay: useId(), nextDayHelp: useId(), pin: useId(), pinHelp: useId() };
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  const [form, setForm] = useState<HabitInput>(() => ({
+    name: habit?.name ?? '',
+    color: habit?.color ?? defaultColor,
+    startDate: habit?.startDate ?? today,
+    nextDayConfirm: habit?.nextDayConfirm ?? false,
+    pinned: habit ? habit.pinnedAt !== null : false,
+  }));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [busy, setBusy] = useState(false);
+
+  const set = <K extends keyof HabitInput>(key: K, value: HabitInput[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrors({});
+    try {
+      if (habit) {
+        await updateHabit(db, habit.id, form, today);
+        onSaved?.(null);
+      } else {
+        // Keep the write outside `onSaved?.(...)`: an optional call skips
+        // evaluating its arguments when the callback is absent.
+        const created = await createHabit(db, form, today);
+        onSaved?.(created);
+      }
+      onClose();
+    } catch (error) {
+      if (error instanceof DomainError) {
+        const message = t(`error.${error.code}` as MessageKey, error.detail);
+        if (error.code === 'name-empty' || error.code === 'name-too-long') {
+          setErrors({ name: message });
+          nameRef.current?.focus();
+          return;
+        }
+        if (error.code === 'start-invalid' || error.code === 'start-after-records') {
+          setErrors({ startDate: message });
+          return;
+        }
+      }
+      reportError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={t(habit ? 'form.editTitle' : 'form.newTitle')} onClose={onClose} initialFocus={nameRef}>
+      <form onSubmit={submit} className="space-y-5" noValidate>
+        <div>
+          <label htmlFor={ids.name} className="mb-1.5 block text-[13px] font-medium text-ink-2">
+            {t('form.name')}
+          </label>
+          <input
+            id={ids.name}
+            ref={nameRef}
+            value={form.name}
+            onChange={(e) => set('name', e.target.value)}
+            maxLength={HABIT_NAME_MAX + 10}
+            placeholder={t('form.namePlaceholder')}
+            autoComplete="off"
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? `${ids.name}-err` : undefined}
+            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition placeholder:text-ink-3 focus:border-accent"
+          />
+          {errors.name ? (
+            <p id={`${ids.name}-err`} className="mt-1.5 text-[13px] text-danger">
+              {errors.name}
+            </p>
+          ) : null}
+        </div>
+
+        <fieldset>
+          <legend className="mb-2 text-[13px] font-medium text-ink-2">{t('form.color')}</legend>
+          <div className="grid max-w-[22rem] grid-cols-8 gap-2">
+            {HABIT_COLORS.map((color) => {
+              const selected = form.color === color;
+              return (
+                <label
+                  key={color}
+                  title={t(`color.${color}`)}
+                  className="relative grid aspect-square w-full cursor-pointer place-items-center rounded-xl transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+                  style={{ background: habitColorVar(color), color: habitOnColorVar(color) }}
+                >
+                  <input
+                    type="radio"
+                    name="habit-color"
+                    value={color}
+                    checked={selected}
+                    onChange={() => set('color', color)}
+                    className="sr-only"
+                    aria-label={t(`color.${color}`)}
+                  />
+                  {selected ? <Check size={18} strokeWidth={3} /> : null}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor={ids.start} className="mb-1.5 block text-[13px] font-medium text-ink-2">
+            {t('form.startDate')}
+          </label>
+          <input
+            id={ids.start}
+            type="date"
+            value={form.startDate}
+            max={today}
+            onChange={(e) => set('startDate', e.target.value)}
+            aria-invalid={errors.startDate ? true : undefined}
+            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition focus:border-accent"
+          />
+          <p className={`mt-1.5 text-[13px] ${errors.startDate ? 'text-danger' : 'text-ink-3'}`}>
+            {errors.startDate ?? t('form.startDateHelp')}
+          </p>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-line bg-surface-2/60 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id={ids.nextDay} className="text-sm font-medium text-ink">
+                {t('form.nextDayConfirm')}
+              </p>
+              <p id={ids.nextDayHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                {t('form.nextDayConfirmHelp')}
+              </p>
+            </div>
+            <Switch
+              checked={form.nextDayConfirm}
+              onChange={(v) => set('nextDayConfirm', v)}
+              labelledBy={ids.nextDay}
+              describedBy={ids.nextDayHelp}
+            />
+          </div>
+          <div className="h-px bg-line" />
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id={ids.pin} className="text-sm font-medium text-ink">
+                {t('form.pinned')}
+              </p>
+              <p id={ids.pinHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                {t('form.pinnedHelp')}
+              </p>
+            </div>
+            <Switch checked={form.pinned} onChange={(v) => set('pinned', v)} labelledBy={ids.pin} describedBy={ids.pinHelp} />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="ghost" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy}>
+            {t(habit ? 'common.save' : 'common.create')}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

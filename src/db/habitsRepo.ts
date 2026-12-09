@@ -1,0 +1,126 @@
+import { isDateStr, type DateStr } from '../lib/dates';
+import { DomainError } from '../domain/errors';
+import { HABIT_NAME_MAX, validateHabitName } from '../domain/habitDays';
+import type { HabitColor } from '../domain/habitColors';
+import type { Habit } from '../domain/types';
+import { isAlive, type PurrsistDB } from './db';
+
+export interface HabitInput {
+  name: string;
+  color: HabitColor;
+  startDate: DateStr;
+  nextDayConfirm: boolean;
+  pinned: boolean;
+}
+
+function cleanName(name: string): string {
+  const error = validateHabitName(name);
+  if (error === 'empty') throw new DomainError('name-empty');
+  if (error === 'too-long') throw new DomainError('name-too-long', { max: HABIT_NAME_MAX });
+  return name.trim();
+}
+
+function checkStartDate(startDate: DateStr, today: DateStr) {
+  if (!isDateStr(startDate) || startDate > today) throw new DomainError('start-invalid');
+}
+
+async function liveHabits(db: PurrsistDB): Promise<Habit[]> {
+  return (await db.habits.toArray()).filter((h) => h.deletedAt === null);
+}
+
+async function unpinOthers(db: PurrsistDB, keepId: string | null, now: number) {
+  for (const h of await liveHabits(db)) {
+    if (h.id !== keepId && h.pinnedAt !== null) await db.habits.update(h.id, { pinnedAt: null, updatedAt: now });
+  }
+}
+
+export async function createHabit(db: PurrsistDB, input: HabitInput, today: DateStr, now = Date.now()): Promise<Habit> {
+  const name = cleanName(input.name);
+  checkStartDate(input.startDate, today);
+  return db.transaction('rw', db.habits, async () => {
+    const live = await liveHabits(db);
+    const habit: Habit = {
+      id: crypto.randomUUID(),
+      name,
+      color: input.color,
+      order: live.reduce((max, h) => Math.max(max, h.order), -1) + 1,
+      startDate: input.startDate,
+      nextDayConfirm: input.nextDayConfirm,
+      pinnedAt: input.pinned ? now : null,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+    if (input.pinned) await unpinOthers(db, null, now);
+    await db.habits.add(habit);
+    return habit;
+  });
+}
+
+export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput, today: DateStr, now = Date.now()) {
+  const name = cleanName(input.name);
+  checkStartDate(input.startDate, today);
+  await db.transaction('rw', db.habits, db.completions, async () => {
+    const habit = await db.habits.get(id);
+    if (!isAlive(habit)) throw new DomainError('habit-not-found');
+    if (input.startDate > habit.startDate) {
+      // Moving the start later must never hide days that were already recorded.
+      const dates = (await db.completions.where('habitId').equals(id).toArray())
+        .filter((c) => c.deletedAt === null)
+        .map((c) => c.date)
+        .sort();
+      const earliest = dates[0];
+      if (earliest !== undefined && earliest < input.startDate) {
+        throw new DomainError('start-after-records', { date: earliest });
+      }
+    }
+    if (input.pinned && habit.pinnedAt === null) await unpinOthers(db, id, now);
+    await db.habits.update(id, {
+      name,
+      color: input.color,
+      startDate: input.startDate,
+      nextDayConfirm: input.nextDayConfirm,
+      pinnedAt: input.pinned ? (habit.pinnedAt ?? now) : null,
+      updatedAt: now,
+    });
+  });
+}
+
+export async function setPinned(db: PurrsistDB, id: string, pinned: boolean, now = Date.now()) {
+  await db.transaction('rw', db.habits, async () => {
+    if (pinned) await unpinOthers(db, id, now);
+    await db.habits.update(id, { pinnedAt: pinned ? now : null, updatedAt: now });
+  });
+}
+
+/** Hide from Today but keep history; position and pin survive for restore/undo. */
+export async function archiveHabit(db: PurrsistDB, id: string, now = Date.now()) {
+  await db.habits.update(id, { archivedAt: now, updatedAt: now });
+}
+
+export async function restoreHabit(db: PurrsistDB, id: string, now = Date.now()) {
+  await db.habits.update(id, { archivedAt: null, updatedAt: now });
+}
+
+/** Soft-delete the habit and all its completions (tombstones sync later). */
+export async function deleteHabit(db: PurrsistDB, id: string, now = Date.now()) {
+  await db.transaction('rw', db.habits, db.completions, async () => {
+    await db.habits.update(id, { deletedAt: now, pinnedAt: null, updatedAt: now });
+    await db.completions
+      .where('habitId')
+      .equals(id)
+      .filter((c) => c.deletedAt === null)
+      .modify({ deletedAt: now, updatedAt: now });
+  });
+}
+
+/** Persist a new list order: `ids[i]` gets order `i`. Untouched rows keep their timestamps. */
+export async function reorderHabits(db: PurrsistDB, ids: readonly string[], now = Date.now()) {
+  await db.transaction('rw', db.habits, async () => {
+    for (const [index, id] of ids.entries()) {
+      const habit = await db.habits.get(id);
+      if (habit && habit.order !== index) await db.habits.update(id, { order: index, updatedAt: now });
+    }
+  });
+}
