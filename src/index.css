@@ -49,6 +49,9 @@
   --clover-off: #2c2442;
   --danger: #f87171;
   --danger-soft: rgb(248 113 113 / 0.12);
+  /* Chart marks: #a78bfa is too light for the dark band (dataviz validator), #8b5cf6 passes. */
+  --chart-series: #8b5cf6;
+  --chart-goal: #8a80a8;
   --glow: rgb(139 92 246 / 0.16);
 
   --habit-violet: #9887ef;
@@ -89,6 +92,8 @@
   --clover-off: #e3ddf0;
   --danger: #dc2626;
   --danger-soft: rgb(220 38 38 / 0.08);
+  --chart-series: #7c3aed;
+  --chart-goal: #8b84a3;
   --glow: rgb(124 58 237 / 0.1);
 
   --habit-violet: #6a4ce2;
@@ -175,6 +180,23 @@
 @utility pixel-72 {
   font-size: 72px;
   line-height: 72px;
+}
+
+/* Chart text. Axis ticks align in columns (tabular figures); direct labels get a
+   surface-colored halo so they stay readable where they cross a mark. Text never
+   wears the series color. */
+.chart-tick {
+  font-size: 11px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chart-label {
+  font-size: 11px;
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 /* Native <dialog> card with enter/exit transitions. Taller-than-screen content

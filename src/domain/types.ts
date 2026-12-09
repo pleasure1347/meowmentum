@@ -22,6 +22,8 @@ export interface Habit extends SyncFields {
   /** Pinned habit = the one with the latest `pinnedAt`. */
   pinnedAt: number | null;
   archivedAt: number | null;
+  /** `sleep`: the auto-created 早睡 habit, checked from sleep records instead of by hand. */
+  autoCheck: 'sleep' | null;
 }
 
 /**

@@ -4,6 +4,8 @@ import { GripVertical, Plus } from 'lucide-react';
 import { playSfx } from '../audio/sfx';
 import { resumePendingAutoplay } from '../audio/autoplay';
 import { CheckInCard } from '../components/checkin/CheckInCard';
+import { useSleepForm } from '../components/sleep/SleepFormProvider';
+import { SleepSummaryRow } from '../components/sleep/SleepSummaryRow';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
 import { HabitRow } from '../components/habit/HabitRow';
 import { PinnedHabitCard } from '../components/habit/PinnedHabitCard';
@@ -13,15 +15,26 @@ import { useReportError } from '../components/habit/useReportError';
 import { Clover } from '../components/pixel/Clover';
 import { CatCompanion, catMood } from '../components/pixel/CatCompanion';
 import { Button } from '../components/ui/Button';
-import { daysFor, useCheckIns, useCompletions, useDb, useDoneIndex, useHabits, type DoneIndex } from '../db/DbContext';
+import {
+  daysFor,
+  useCheckIns,
+  useCompletions,
+  useDb,
+  useDoneIndex,
+  useHabits,
+  useSleepRecords,
+  type DoneIndex,
+} from '../db/DbContext';
 import { reorderHabits } from '../db/habitsRepo';
 import { nextHabitColor } from '../domain/habitColors';
 import { dueDay } from '../domain/habitDays';
 import { pickPinned } from '../domain/pinned';
+import { lastNight } from '../domain/sleep';
 import { summarizeHabit, type HabitSummary } from '../domain/streak';
 import type { Habit } from '../domain/types';
 import { useI18n, type MessageKey } from '../i18n';
 import type { DateStr } from '../lib/dates';
+import { isDesktop } from '../lib/device';
 import { useToday } from '../lib/today';
 
 function greetingKey(hour: number): MessageKey {
@@ -35,6 +48,8 @@ export function TodayPage() {
   const habits = useHabits();
   const completions = useCompletions();
   const checkIns = useCheckIns();
+  const sleepRecords = useSleepRecords();
+  const openSleepForm = useSleepForm();
   const index = useDoneIndex(completions);
   const today = useToday();
   const { t, fmt } = useI18n();
@@ -74,15 +89,22 @@ export function TodayPage() {
         {active.length > 0 ? <TodayProgress done={done} total={active.length} /> : null}
       </header>
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-col gap-3">
         <CheckInCard
           companion={<CatCompanion mood={catMood(checkedIn, done, active.length)} />}
           onCheckedIn={({ clover }) => {
             playSfx(clover ? 'clover' : 'checkin');
             resumePendingAutoplay();
+            // On a computer, ask about last night right after checking in (SPEC §5),
+            // once the reward animation has played.
+            const night = lastNight(today);
+            if (isDesktop() && !(sleepRecords ?? []).some((r) => r.night === night)) {
+              setTimeout(() => openSleepForm({ night, afterCheckIn: true }), clover ? 2600 : 1200);
+            }
           }}
           onSpend={() => playSfx('coin')}
         />
+        <SleepSummaryRow />
       </div>
 
       {active.length === 0 ? (

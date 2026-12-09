@@ -85,3 +85,35 @@ export const FISH_PALETTE: Record<string, string> = {
   s: '#c07a3a',
   e: '#2e1f3d',
 };
+
+/** Rating star, 9×9. o = outline, y = fill, h = highlight. */
+export const STAR = [
+  '....o....',
+  '...oyo...',
+  'oooyhyooo',
+  'oyhhyyyyo',
+  '.oyyyyyo.',
+  '..oyyyo..',
+  '.oyyoyyo.',
+  '.oyo.oyo.',
+  '.oo...oo.',
+];
+
+export const STAR_LIT: Record<string, string> = { o: '#9a6a12', y: '#f5c84c', h: '#fde68a' };
+export const STAR_OFF: Record<string, string> = { o: 'var(--line-strong)', y: 'var(--clover-off)', h: 'var(--clover-off)' };
+
+/** Crescent moon, 10×10, opening to the right. o = outline, m = face, h = highlight. */
+export const MOON = [
+  '...oooo...',
+  '..ohmmmo..',
+  '.ohmmoo...',
+  '.ommo.....',
+  'ohmmo.....',
+  'ommmo.....',
+  '.ommo.....',
+  '.ommmoo...',
+  '..ommmmo..',
+  '...oooo...',
+];
+
+export const MOON_PALETTE: Record<string, string> = { o: '#8a6d1f', m: '#f3d98b', h: '#fff4cf' };

@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { addDays } from '../lib/dates';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PurrsistDB } from './db';
 import {
@@ -13,6 +14,7 @@ import {
 } from './habitsRepo';
 import { completionId, setDayDone } from './completionsRepo';
 import { checkIn, loadWallet } from './economyRepo';
+import { loadSleepGoal, saveSleep, saveSleepGoal } from './sleepRepo';
 import { BackupError, createBackup, parseBackup, restoreBackup } from './backup';
 import { pickPinned } from '../domain/pinned';
 import { DomainError } from '../domain/errors';
@@ -156,14 +158,18 @@ describe('backup', () => {
     await setDayDone(db, h.id, TODAY, true, TODAY);
     await grantCards(2);
     await checkIn(db, TODAY, () => 0);
+    await saveSleepGoal(db, { bedtime: '23:30', minutes: 450 });
+    await saveSleep(db, { night: addDays(TODAY, -1), bedtime: '23:10', wake: '06:40', quality: 4, note: 'ok' }, TODAY, '早睡');
     const json = JSON.parse(JSON.stringify(await createBackup(db)));
     const backup = parseBackup(json);
 
     const other = new PurrsistDB(`test-${crypto.randomUUID()}`);
     await createHabit(other, input({ name: 'Old data' }), TODAY);
     await restoreBackup(other, backup);
-    expect((await other.habits.toArray()).map((x) => x.name)).toEqual(['Water']);
-    expect(await other.completions.count()).toBe(1);
+    expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Water', '早睡']);
+    expect(await other.completions.count()).toBe(2);
+    expect(await other.sleep.toArray()).toEqual(await db.sleep.toArray());
+    expect(await loadSleepGoal(other)).toEqual({ bedtime: '23:30', minutes: 450 });
     expect(await loadWallet(other)).toEqual(await loadWallet(db));
     await other.delete();
   });
@@ -195,5 +201,15 @@ describe('backup validation edge', () => {
     expect(b.data.kv).toEqual([]);
     expect(b.data.checkIns).toEqual([]);
     expect(b.data.ledger).toEqual([]);
+    expect(b.data.sleep).toEqual([]);
+  });
+
+  it('reads habits from before v3 as ordinary (not auto-checked) habits', () => {
+    const habit = { id: 'h', name: 'Water', color: 'blue', order: 0, startDate: TODAY, nextDayConfirm: false, pinnedAt: null, archivedAt: null, createdAt: 1, updatedAt: 1, deletedAt: null };
+    const b = parseBackup({ app: 'purrsist', schemaVersion: 2, exportedAt: 'x', data: { habits: [habit], completions: [] } });
+    expect(b.data.habits[0]?.autoCheck).toBeNull();
+    expect(() =>
+      parseBackup({ app: 'purrsist', schemaVersion: 3, exportedAt: 'x', data: { habits: [{ ...habit, autoCheck: 'focus' }], completions: [] } }),
+    ).toThrow(BackupError);
   });
 });

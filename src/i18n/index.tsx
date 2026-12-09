@@ -36,6 +36,12 @@ interface I18nValue {
     weekdayNarrow: (d: DateStr) => string;
     percent: (ratio: number) => string;
     dateTime: (ms: number) => string;
+    /** 12/9 */
+    numericDate: (d: DateStr) => string;
+    /** 周三 / Wed */
+    weekdayShort: (d: DateStr) => string;
+    /** 12月 / Dec */
+    monthShort: (d: DateStr) => string;
   };
 }
 
@@ -78,6 +84,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         weekdayNarrow: df({ weekday: 'narrow' }),
         percent: (ratio) => pct.format(ratio),
         dateTime: (ms) => dt.format(new Date(ms)),
+        numericDate: df({ month: 'numeric', day: 'numeric' }),
+        weekdayShort: df({ weekday: 'short' }),
+        monthShort: df({ month: 'short' }),
       },
     };
   }, [locale, setLocale]);

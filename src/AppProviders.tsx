@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
+import { SleepFormProvider } from './components/sleep/SleepFormProvider';
 import { ToastProvider } from './components/ui/Toast';
 import type { PurrsistDB } from './db/db';
 import { DbProvider } from './db/DbContext';
@@ -13,7 +14,9 @@ export function AppProviders({ db, children }: { db: PurrsistDB; children: React
       <DbProvider db={db}>
         <TodayProvider>
           <I18nProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <SleepFormProvider>{children}</SleepFormProvider>
+            </ToastProvider>
           </I18nProvider>
         </TodayProvider>
       </DbProvider>

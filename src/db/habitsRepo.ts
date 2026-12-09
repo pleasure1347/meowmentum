@@ -48,6 +48,7 @@ export async function createHabit(db: PurrsistDB, input: HabitInput, today: Date
       nextDayConfirm: input.nextDayConfirm,
       pinnedAt: input.pinned ? now : null,
       archivedAt: null,
+      autoCheck: null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -80,7 +81,8 @@ export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput,
       name,
       color: input.color,
       startDate: input.startDate,
-      nextDayConfirm: input.nextDayConfirm,
+      // The 早睡 habit's day is a night, which is only known the next morning.
+      nextDayConfirm: habit.autoCheck === 'sleep' ? true : input.nextDayConfirm,
       pinnedAt: input.pinned ? (habit.pinnedAt ?? now) : null,
       updatedAt: now,
     });

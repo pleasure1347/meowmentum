@@ -3,7 +3,7 @@ import { DomainError } from '../domain/errors';
 import { classifyDay, sourceForDay } from '../domain/habitDays';
 import type { CompletionSource } from '../domain/types';
 import { isAlive, type PurrsistDB } from './db';
-import { spendCardFor } from './economyRepo';
+import { spendCardFor, walletTables } from './economyRepo';
 
 export const completionId = (habitId: string, date: DateStr) => `${habitId}:${date}`;
 
@@ -22,7 +22,7 @@ export async function setDayDone(
   today: DateStr,
   now = Date.now(),
 ): Promise<CompletionSource | null> {
-  return db.transaction('rw', db.habits, db.completions, db.checkIns, db.ledger, async () => {
+  return db.transaction('rw', walletTables(db), async () => {
     const habit = await db.habits.get(habitId);
     if (!isAlive(habit)) throw new DomainError('habit-not-found');
     const id = completionId(habitId, date);

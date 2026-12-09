@@ -1,11 +1,13 @@
-import { House, Settings, Volume2, VolumeX } from 'lucide-react';
+import { House, Moon, Settings, Volume2, VolumeX } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useI18n, type MessageKey } from '../i18n';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
 import { Clover } from './pixel/Clover';
 
-const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean }[] = [
-  { to: '/', label: 'nav.today', icon: House, end: true },
+/** `tab`: also in the phone's bottom tab bar (settings lives behind the header gear there). */
+const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean; tab?: boolean }[] = [
+  { to: '/', label: 'nav.today', icon: House, end: true, tab: true },
+  { to: '/sleep', label: 'nav.sleep', icon: Moon, tab: true },
   { to: '/settings', label: 'nav.settings', icon: Settings },
 ];
 
@@ -89,10 +91,38 @@ export function Layout() {
       </header>
 
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-24 pt-6 sm:px-6 md:pt-10">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-24 md:pt-10">
           <Outlet />
         </div>
       </main>
+
+      {/* Phone tab bar (SPEC §10) */}
+      <nav
+        aria-label={t('nav.tabs')}
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        <div className="mx-auto flex max-w-md">
+          {NAV.filter((n) => n.tab).map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+                  isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon size={22} className={isActive ? 'text-accent' : undefined} />
+                  {t(label)}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

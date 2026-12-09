@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { LedgerEntry } from '../domain/economy';
+import type { SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 
 /**
@@ -13,6 +14,7 @@ export class PurrsistDB extends Dexie {
   declare kv: EntityTable<KeyValue, 'key'>;
   declare checkIns: EntityTable<CheckIn, 'id'>;
   declare ledger: EntityTable<LedgerEntry, 'id'>;
+  declare sleep: EntityTable<SleepRecord, 'id'>;
 
   constructor(name = 'purrsist') {
     super(name);
@@ -26,6 +28,17 @@ export class PurrsistDB extends Dexie {
       checkIns: 'id, date, updatedAt',
       ledger: 'id, kind, date, updatedAt',
     });
+    // Phase 4: one sleep record per night; habits learn which one is the auto 早睡 habit.
+    this.version(3)
+      .stores({ sleep: 'id, night, updatedAt' })
+      .upgrade((tx) =>
+        tx
+          .table('habits')
+          .toCollection()
+          .modify((habit: Partial<Habit>) => {
+            if (habit.autoCheck === undefined) habit.autoCheck = null;
+          }),
+      );
   }
 }
 

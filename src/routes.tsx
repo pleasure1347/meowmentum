@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { HabitDetailPage } from './pages/HabitDetailPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SleepPage } from './pages/SleepPage';
 import { TodayPage } from './pages/TodayPage';
 
 export const routes: RouteObject[] = [
@@ -12,6 +13,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <TodayPage /> },
       { path: 'habit/:id', element: <HabitDetailPage /> },
+      { path: 'sleep', element: <SleepPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
