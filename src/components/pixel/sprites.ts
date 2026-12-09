@@ -62,6 +62,14 @@ export const CAT_PALETTE: Record<string, string> = {
   w: '#fcefdc',
   p: '#f29bb2',
   e: '#2e1f3d',
+  // Focus props: g = glasses, c = book page, l = text line, k = book cover,
+  // x / y = the little fish (outline / body).
+  g: '#6d4fd8',
+  c: '#fff6e5',
+  l: '#b9a7d6',
+  k: '#8b5cf6',
+  x: '#7a4521',
+  y: '#e3a15c',
 };
 
 /**
@@ -117,3 +125,29 @@ export const MOON = [
 ];
 
 export const MOON_PALETTE: Record<string, string> = { o: '#8a6d1f', m: '#f3d98b', h: '#fff4cf' };
+
+/**
+ * Tomato for the pomodoro, 10×10. o = outline, r = red, h = highlight,
+ * s = shade, g = leaf, d = stem.
+ */
+export const TOMATO = [
+  '....dd....',
+  '..gg.dgg..',
+  '.ooggggoo.',
+  'orrrggrrro',
+  'orhhrrrrro',
+  'orhrrrrrro',
+  'orrrrrrrro',
+  'orrrrrrrso',
+  '.orrrrrso.',
+  '..oooooo..',
+];
+
+export const TOMATO_PALETTE: Record<string, string> = {
+  o: '#7a2a2a',
+  r: '#e5533d',
+  h: '#ff9f87',
+  s: '#b8392b',
+  g: '#5fb86b',
+  d: '#3a7d44',
+};

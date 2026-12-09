@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
+import { RangeFilter } from '../components/charts/RangeFilter';
 import { Moon } from '../components/pixel/SleepSprites';
 import { DebtChart } from '../components/sleep/charts/DebtChart';
 import { DurationChart } from '../components/sleep/charts/DurationChart';
@@ -16,16 +17,9 @@ import { SleepStats } from '../components/sleep/SleepStats';
 import { Button } from '../components/ui/Button';
 import { useSleepGoal, useSleepRecords } from '../db/DbContext';
 import { lastNight, recordsInRange, SLEEP_RANGES, type SleepRange } from '../domain/sleep';
-import { useI18n, type MessageKey } from '../i18n';
+import { useI18n } from '../i18n';
 import { addDays } from '../lib/dates';
 import { useToday } from '../lib/today';
-
-const RANGE_LABEL: Record<string, MessageKey> = {
-  7: 'sleepPage.range7',
-  30: 'sleepPage.range30',
-  90: 'sleepPage.range90',
-  all: 'sleepPage.rangeAll',
-};
 
 export function SleepPage() {
   const records = useSleepRecords();
@@ -83,21 +77,7 @@ export function SleepPage() {
         <>
           {/* One filter row above everything it scopes: tiles, charts and the list. */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div role="group" aria-label={t('sleepPage.rangeLabel')} className="flex rounded-xl border border-line bg-surface-2 p-1">
-              {SLEEP_RANGES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  aria-pressed={range === r}
-                  onClick={() => setRange(r)}
-                  className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                    range === r ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
-                  }`}
-                >
-                  {t(RANGE_LABEL[String(r)]!)}
-                </button>
-              ))}
-            </div>
+            <RangeFilter ranges={SLEEP_RANGES} value={range} onChange={setRange} />
             <p className="text-[13px] text-ink-3">{t('sleepPage.nightsLogged', { n: inRange.length })}</p>
           </div>
 
@@ -105,7 +85,7 @@ export function SleepPage() {
             <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong px-6 py-8 text-center">
               <p className="text-sm text-ink-2">{t('sleepPage.emptyRange')}</p>
               <Button size="sm" className="mt-4" onClick={() => setRange('all')}>
-                {t('sleepPage.showAll')}
+                {t('range.showAll')}
               </Button>
             </div>
           ) : (

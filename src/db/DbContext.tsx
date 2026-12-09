@@ -2,9 +2,11 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
+import type { FocusSession, FocusSettings } from '../domain/focus';
 import { sleepHabitTarget, type SleepGoal, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/types';
 import { loadWallet, walletTables } from './economyRepo';
+import { loadFocusSettings, pomodoroCount } from './focusRepo';
 import { loadSleepGoal } from './sleepRepo';
 import type { PurrsistDB } from './db';
 
@@ -85,6 +87,27 @@ export function useSleepRecords(): SleepRecord[] | undefined {
 export function useSleepGoal(): SleepGoal | undefined {
   const db = useDb();
   return useLiveQuery(() => loadSleepGoal(db), [db]);
+}
+
+/** Focus durations and the ambient switch, defaults filled in. `undefined` while loading. */
+export function useFocusSettings(): FocusSettings | undefined {
+  const db = useDb();
+  return useLiveQuery(() => loadFocusSettings(db), [db]);
+}
+
+/** Live focus sessions (finished and given up), oldest first. `undefined` while loading. */
+export function useFocusSessions(): FocusSession[] | undefined {
+  const db = useDb();
+  return useLiveQuery(
+    async () => (await db.focusSessions.toArray()).filter((s) => s.deletedAt === null).sort((a, b) => a.startedAt - b.startedAt),
+    [db],
+  );
+}
+
+/** Pomodoros finished on `date`. `undefined` while loading. */
+export function usePomodoroCount(date: DateStr): number | undefined {
+  const db = useDb();
+  return useLiveQuery(() => pomodoroCount(db, date), [db, date]);
 }
 
 /** Whether a sleep save marks the 早睡 habit (it exists, or the first record makes it). `undefined` while loading. */

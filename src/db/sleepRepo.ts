@@ -102,6 +102,7 @@ export async function createSleepHabit(db: PurrsistDB, name: string, today: Date
       pinnedAt: null,
       archivedAt: null,
       autoCheck: 'sleep',
+      focusGoal: null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,

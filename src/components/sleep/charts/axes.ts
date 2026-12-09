@@ -1,6 +1,6 @@
 import { addDays, diffDays, type DateStr } from '../../../lib/dates';
 import type { Plot, Tick } from '../../charts/Chart';
-import { pickStep, spreadIndexes, ticks } from '../../charts/scale';
+import { spreadIndexes } from '../../charts/scale';
 import { formatHours } from '../format';
 
 /** Tick steps for minute values: whole hours and up. */
@@ -14,14 +14,7 @@ export const hoursText = (minutes: number) => `${formatHours(minutes)}h`;
 export const signedHours = (minutes: number) =>
   Math.round(minutes / 6) === 0 ? '0' : minutes > 0 ? hoursText(minutes) : `−${hoursText(-minutes)}`;
 
-/** Round a value range outwards to clean ticks, at most `maxTicks` intervals. */
-export function niceDomain(lo: number, hi: number, steps: readonly number[], maxTicks = 4) {
-  const step = pickStep(Math.max(hi - lo, steps[0] ?? 1), steps, maxTicks);
-  const min = Math.floor(lo / step) * step;
-  let max = Math.ceil(hi / step) * step;
-  if (max <= min) max = min + step;
-  return { min, max, step, values: ticks(min, max, step) };
-}
+export { niceDomain } from '../../charts/scale';
 
 /** Calendar x-axis: one slot per night from `first` to `last` inclusive, so unlogged nights stay visible as gaps. */
 export function nightAxis(first: DateStr, last: DateStr, plot: Plot) {

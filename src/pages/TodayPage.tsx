@@ -4,6 +4,9 @@ import { GripVertical, Plus } from 'lucide-react';
 import { playSfx } from '../audio/sfx';
 import { resumePendingAutoplay } from '../audio/autoplay';
 import { CheckInCard } from '../components/checkin/CheckInCard';
+import { focusCatMood } from '../components/focus/focusMood';
+import { useFocus } from '../components/focus/FocusProvider';
+import { FocusSummaryRow } from '../components/focus/FocusSummaryRow';
 import { useSleepForm } from '../components/sleep/SleepFormProvider';
 import { SleepSummaryRow } from '../components/sleep/SleepSummaryRow';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
@@ -54,6 +57,7 @@ export function TodayPage() {
   const today = useToday();
   const { t, fmt } = useI18n();
   const { toggleDay, dialog } = useDayToggle();
+  const focus = useFocus();
   const [formOpen, setFormOpen] = useState(false);
 
   const active = useMemo(() => (habits ?? []).filter((h) => h.archivedAt === null), [habits]);
@@ -91,7 +95,7 @@ export function TodayPage() {
 
       <div className="mb-4 flex flex-col gap-3">
         <CheckInCard
-          companion={<CatCompanion mood={catMood(checkedIn, done, active.length)} />}
+          companion={<CatCompanion mood={focusCatMood(focus.timer, focus.celebrating) ?? catMood(checkedIn, done, active.length)} />}
           onCheckedIn={({ clover }) => {
             playSfx(clover ? 'clover' : 'checkin');
             resumePendingAutoplay();
@@ -105,6 +109,7 @@ export function TodayPage() {
           onSpend={() => playSfx('coin')}
         />
         <SleepSummaryRow />
+        <FocusSummaryRow />
       </div>
 
       {active.length === 0 ? (

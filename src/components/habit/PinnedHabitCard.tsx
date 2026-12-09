@@ -5,6 +5,7 @@ import type { HabitSummary } from '../../domain/streak';
 import type { CompletionSource, Habit } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
+import { FocusGoalProgress } from '../focus/FocusGoalProgress';
 import { DayChecks } from './DayChecks';
 
 interface PinnedHabitCardProps {
@@ -48,7 +49,10 @@ export function PinnedHabitCard({ habit, days, summary, today, onToggle }: Pinne
             <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
             <span className="truncate">{habit.name}</span>
           </Link>
-          <p className="mt-0.5 text-[13px] text-ink-3">{t('pinned.best', { n: summary.best })}</p>
+          <p className="mt-0.5 text-[13px] text-ink-3">
+            {habit.autoCheck === 'focus' && habit.focusGoal !== null ? <FocusGoalProgress goal={habit.focusGoal} /> : null}
+            {t('pinned.best', { n: summary.best })}
+          </p>
         </div>
         <DayChecks habit={habit} days={days} today={today} onToggle={onToggle} size="lg" />
       </div>

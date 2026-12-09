@@ -82,6 +82,7 @@ describe('computeWallet', () => {
         { fish: 0, clovers: 0, cards: -1, ...live },
       ],
       sleeps: [],
+      focusSessions: [],
     });
     expect(wallet).toEqual({ fish: 10 + 30 + 8 - 60, clovers: 1, cards: 0 });
   });
@@ -91,6 +92,7 @@ describe('computeWallet', () => {
       completions: [],
       ledger: [{ fish: -60, clovers: 0, cards: 1, deletedAt: null }],
       sleeps: [],
+      focusSessions: [],
     });
     expect(wallet).toEqual({ fish: -60, clovers: 0, cards: 1 });
   });
@@ -104,6 +106,7 @@ describe('computeWallet', () => {
         { source: 'backfill', ...live },
         { source: 'on-time', deletedAt: 9 },
       ],
+      focusSessions: [],
     });
     expect(wallet.fish).toBe(2);
   });
@@ -121,8 +124,24 @@ describe('computeWallet', () => {
       ],
       ledger: [],
       sleeps: [],
+      focusSessions: [],
     });
     expect(wallet.fish).toBe(4);
+  });
+  it('pays +3 per finished pomodoro and nothing for giving up', () => {
+    const wallet = computeWallet({
+      checkIns: [],
+      completions: [],
+      ledger: [],
+      sleeps: [],
+      focusSessions: [
+        { status: 'completed', ...live },
+        { status: 'completed', ...live },
+        { status: 'abandoned', ...live },
+        { status: 'completed', deletedAt: 4 },
+      ],
+    });
+    expect(wallet.fish).toBe(6);
   });
 });
 

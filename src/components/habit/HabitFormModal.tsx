@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useDb } from '../../db/DbContext';
 import { createHabit, updateHabit, type HabitInput } from '../../db/habitsRepo';
 import { DomainError } from '../../domain/errors';
+import { FOCUS_GOAL_MAX, FOCUS_GOAL_MIN } from '../../domain/focus';
 import { HABIT_COLORS, habitColorVar, habitOnColorVar, type HabitColor } from '../../domain/habitColors';
 import { HABIT_NAME_MAX } from '../../domain/habitDays';
 import type { Habit } from '../../domain/types';
@@ -24,12 +25,26 @@ interface HabitFormModalProps {
 
 type FieldErrors = Partial<Record<'name' | 'startDate', string>>;
 
+const GOAL_CHOICES = Array.from({ length: FOCUS_GOAL_MAX - FOCUS_GOAL_MIN + 1 }, (_, i) => FOCUS_GOAL_MIN + i);
+/** Goal offered when the switch is first turned on: a classic four-pomodoro day. */
+const DEFAULT_GOAL = 4;
+
 export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitFormModalProps) {
   const db = useDb();
   const today = useToday();
   const { t } = useI18n();
   const reportError = useReportError();
-  const ids = { name: useId(), start: useId(), nextDay: useId(), nextDayHelp: useId(), pin: useId(), pinHelp: useId() };
+  const ids = {
+    name: useId(),
+    start: useId(),
+    nextDay: useId(),
+    nextDayHelp: useId(),
+    focus: useId(),
+    focusHelp: useId(),
+    focusCount: useId(),
+    pin: useId(),
+    pinHelp: useId(),
+  };
   const nameRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<HabitInput>(() => ({
@@ -38,7 +53,10 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
     startDate: habit?.startDate ?? today,
     nextDayConfirm: habit?.nextDayConfirm ?? false,
     pinned: habit ? habit.pinnedAt !== null : false,
+    focusGoal: habit?.focusGoal ?? null,
   }));
+  // Turning the goal off and on again brings back the number picked before.
+  const lastGoal = useRef(habit?.focusGoal ?? DEFAULT_GOAL);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
 
@@ -154,22 +172,68 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
           {habit?.autoCheck === 'sleep' ? (
             <p className="text-[13px] leading-relaxed text-ink-2">{t('form.autoSleepNote')}</p>
           ) : (
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p id={ids.nextDay} className="text-sm font-medium text-ink">
-                  {t('form.nextDayConfirm')}
-                </p>
-                <p id={ids.nextDayHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
-                  {t('form.nextDayConfirmHelp')}
-                </p>
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p id={ids.focus} className="text-sm font-medium text-ink">
+                    {t('form.focusGoal')}
+                  </p>
+                  <p id={ids.focusHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                    {t('form.focusGoalHelp')}
+                  </p>
+                </div>
+                <Switch
+                  checked={form.focusGoal != null}
+                  onChange={(v) => set('focusGoal', v ? lastGoal.current : null)}
+                  labelledBy={ids.focus}
+                  describedBy={ids.focusHelp}
+                />
               </div>
-              <Switch
-                checked={form.nextDayConfirm}
-                onChange={(v) => set('nextDayConfirm', v)}
-                labelledBy={ids.nextDay}
-                describedBy={ids.nextDayHelp}
-              />
-            </div>
+              {form.focusGoal != null ? (
+                <div className="relative">
+                  <label htmlFor={ids.focusCount} className="sr-only">
+                    {t('form.focusGoalLabel')}
+                  </label>
+                  <select
+                    id={ids.focusCount}
+                    value={form.focusGoal}
+                    onChange={(e) => {
+                      lastGoal.current = Number(e.target.value);
+                      set('focusGoal', lastGoal.current);
+                    }}
+                    className="h-11 w-full appearance-none rounded-xl border border-line bg-surface px-3.5 pr-10 text-[15px] text-ink outline-none transition focus:border-accent pointer-coarse:text-base"
+                  >
+                    {GOAL_CHOICES.map((n) => (
+                      <option key={n} value={n}>
+                        {t('form.focusGoalCount', { n })}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+                </div>
+              ) : (
+                // A pomodoro goal settles the day by itself, so it has no next-day confirmation.
+                <>
+                  <div className="h-px bg-line" />
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p id={ids.nextDay} className="text-sm font-medium text-ink">
+                        {t('form.nextDayConfirm')}
+                      </p>
+                      <p id={ids.nextDayHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                        {t('form.nextDayConfirmHelp')}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={form.nextDayConfirm}
+                      onChange={(v) => set('nextDayConfirm', v)}
+                      labelledBy={ids.nextDay}
+                      describedBy={ids.nextDayHelp}
+                    />
+                  </div>
+                </>
+              )}
+            </>
           )}
           <div className="h-px bg-line" />
           <div className="flex items-start justify-between gap-4">

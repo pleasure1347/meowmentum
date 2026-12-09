@@ -23,14 +23,17 @@ import { Switch } from '../components/ui/Switch';
 import { Button, IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
-import { useDb, useHabits, useSleepGoal, useSleepRecords } from '../db/DbContext';
+import { useDb, useFocusSettings, useHabits, useSleepGoal, useSleepRecords } from '../db/DbContext';
 import { BackupError, backupFileName, createBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup';
+import { saveFocusSettings } from '../db/focusRepo';
 import { deleteHabit, restoreHabit } from '../db/habitsRepo';
 import { createSleepHabit, saveSleepGoal } from '../db/sleepRepo';
+import type { FocusSettings } from '../domain/focus';
 import { habitColorVar } from '../domain/habitColors';
 import { GOAL_MINUTES_MAX, GOAL_MINUTES_MIN, isTimeStr, type SleepGoal } from '../domain/sleep';
 import type { Habit } from '../domain/types';
-import { useI18n } from '../i18n';
+import { useI18n, type MessageKey } from '../i18n';
+import { notifyState, requestNotify, type NotifyState } from '../lib/notify';
 import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
 import { useTheme, type Theme } from '../lib/theme';
 import { useToday } from '../lib/today';
@@ -57,6 +60,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-8">
         <AppearanceSection />
         <SoundSection />
+        <FocusSection />
         <SleepSection />
         <AppSection />
         <DataSection />
@@ -259,6 +263,168 @@ const FIELD =
 /** Goal lengths offered: 4–12 hours in half-hour steps. */
 const GOAL_LENGTHS = Array.from({ length: (GOAL_MINUTES_MAX - GOAL_MINUTES_MIN) / 30 + 1 }, (_, i) => GOAL_MINUTES_MIN + i * 30);
 
+/** Lengths offered for each focus setting; a stored value outside the list is still shown. */
+const FOCUS_CHOICES = {
+  focusMinutes: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90],
+  shortBreakMinutes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30],
+  longBreakMinutes: [5, 10, 15, 20, 25, 30, 40, 45, 50, 60],
+  longBreakEvery: [2, 3, 4, 5, 6, 7, 8],
+} as const;
+
+type FocusNumber = keyof typeof FOCUS_CHOICES;
+
+const FOCUS_FIELDS: { key: FocusNumber; label: MessageKey }[] = [
+  { key: 'focusMinutes', label: 'focusSettings.focus' },
+  { key: 'shortBreakMinutes', label: 'focusSettings.short' },
+  { key: 'longBreakMinutes', label: 'focusSettings.long' },
+  { key: 'longBreakEvery', label: 'focusSettings.every' },
+];
+
+function FocusSection() {
+  const db = useDb();
+  const settings = useFocusSettings();
+  const { hash } = useLocation();
+  const { t } = useI18n();
+  const reportError = useReportError();
+  const ids = { help: useId(), ambient: useId(), ambientHelp: useId() };
+  // Two quick changes in a row must not overwrite each other before the stored value catches up.
+  const pending = useRef<FocusSettings | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [settings]);
+  const loaded = settings !== undefined;
+
+  // The focus page's "change" link lands here (/settings#focus).
+  useEffect(() => {
+    if (loaded && hash === '#focus') document.getElementById('focus')?.scrollIntoView?.({ block: 'start' });
+  }, [loaded, hash]);
+
+  const save = (patch: Partial<FocusSettings>) => {
+    const base = pending.current ?? settings;
+    if (!base) return;
+    const next = { ...base, ...patch };
+    pending.current = next;
+    saveFocusSettings(db, next).catch(reportError);
+  };
+
+  return (
+    <Section id="focus" title={t('nav.focus')}>
+      {settings ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FOCUS_FIELDS.map(({ key, label }) => (
+              <FocusSelect
+                key={key}
+                label={t(label)}
+                describedBy={ids.help}
+                value={settings[key]}
+                choices={FOCUS_CHOICES[key]}
+                format={(n) => (key === 'longBreakEvery' ? t('focusSettings.everyValue', { n }) : t('focus.minutes', { n }))}
+                onChange={(n) => save({ [key]: n })}
+              />
+            ))}
+          </div>
+          <p id={ids.help} className="mt-2 text-[13px] leading-relaxed text-ink-3">
+            {t('focusSettings.help')}
+          </p>
+          <div className="mt-5 flex items-start justify-between gap-4 border-t border-line pt-5">
+            <div>
+              <p id={ids.ambient} className="text-sm font-medium text-ink">
+                {t('focusSettings.ambient')}
+              </p>
+              <p id={ids.ambientHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                {t('focusSettings.ambientHelp')}
+              </p>
+            </div>
+            <Switch
+              checked={settings.autoAmbient}
+              onChange={(v) => save({ autoAmbient: v })}
+              labelledBy={ids.ambient}
+              describedBy={ids.ambientHelp}
+            />
+          </div>
+          <NotifyRow />
+        </>
+      ) : null}
+    </Section>
+  );
+}
+
+function FocusSelect({
+  label,
+  describedBy,
+  value,
+  choices,
+  format,
+  onChange,
+}: {
+  label: string;
+  describedBy: string;
+  value: number;
+  choices: readonly number[];
+  format: (n: number) => string;
+  onChange: (n: number) => void;
+}) {
+  const id = useId();
+  const options = choices.includes(value) ? choices : [...choices, value].sort((a, b) => a - b);
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        {label}
+      </label>
+      <div className="relative mt-2">
+        <select
+          id={id}
+          value={value}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className={`${FIELD} appearance-none pr-10`}
+        >
+          {options.map((n) => (
+            <option key={n} value={n}>
+              {format(n)}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+      </div>
+    </div>
+  );
+}
+
+const NOTIFY_TEXT: Record<NotifyState, MessageKey> = {
+  unsupported: 'focusSettings.notifyUnsupported',
+  default: 'focusSettings.notifyDefault',
+  granted: 'focusSettings.notifyGranted',
+  denied: 'focusSettings.notifyDenied',
+};
+
+/** Desktop notifications for the end of a focus or break: ask once, from this button. */
+function NotifyRow() {
+  const { t } = useI18n();
+  const [state, setState] = useState<NotifyState>(notifyState);
+  // The permission can change in the browser's own settings while the app is open.
+  useEffect(() => {
+    const recheck = () => setState(notifyState());
+    window.addEventListener('focus', recheck);
+    return () => window.removeEventListener('focus', recheck);
+  }, []);
+
+  return (
+    <div className="mt-5 flex flex-wrap items-start justify-between gap-3 border-t border-line pt-5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-ink">{t('focusSettings.notify')}</p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t(NOTIFY_TEXT[state])}</p>
+      </div>
+      {state === 'default' ? (
+        <Button size="sm" onClick={async () => setState(await requestNotify())}>
+          {t('focusSettings.notifyAllow')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function SleepSection() {
   const goal = useSleepGoal();
   const habits = useHabits();
@@ -338,7 +504,7 @@ function SleepGoalFields({ goal }: { goal: SleepGoal }) {
             >
               {GOAL_LENGTHS.map((m) => (
                 <option key={m} value={m}>
-                  {t('sleep.hm', { h: Math.floor(m / 60), m: m % 60 })}
+                  {t('common.hm', { h: Math.floor(m / 60), m: m % 60 })}
                 </option>
               ))}
             </select>

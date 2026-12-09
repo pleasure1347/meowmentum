@@ -6,16 +6,17 @@ import type { CheckIn } from '../domain/types';
 import type { PurrsistDB } from './db';
 
 /** Every table the wallet is summed from. A transaction that reads the wallet must include all of them. */
-export const walletTables = (db: PurrsistDB) => [db.habits, db.checkIns, db.completions, db.ledger, db.sleep];
+export const walletTables = (db: PurrsistDB) => [db.habits, db.checkIns, db.completions, db.ledger, db.sleep, db.focusSessions];
 
 /** Sum the wallet from records. Call inside a transaction that includes `walletTables`. */
 export async function loadWallet(db: PurrsistDB): Promise<Wallet> {
-  const [habits, checkIns, completions, ledger, sleeps] = await Promise.all([
+  const [habits, checkIns, completions, ledger, sleeps, focusSessions] = await Promise.all([
     db.habits.toArray(),
     db.checkIns.toArray(),
     db.completions.toArray(),
     db.ledger.toArray(),
     db.sleep.toArray(),
+    db.focusSessions.toArray(),
   ]);
   // Habits checked from sleep records, deleted ones included (their marks are tombstoned with them).
   const auto = new Set(habits.filter((h) => h.autoCheck != null).map((h) => h.id));
@@ -24,6 +25,7 @@ export async function loadWallet(db: PurrsistDB): Promise<Wallet> {
     completions: completions.map((c) => ({ source: c.source, auto: auto.has(c.habitId), deletedAt: c.deletedAt })),
     ledger,
     sleeps,
+    focusSessions,
   });
 }
 

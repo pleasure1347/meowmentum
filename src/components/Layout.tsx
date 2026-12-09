@@ -1,12 +1,15 @@
-import { House, Moon, Settings, Volume2, VolumeX } from 'lucide-react';
+import { House, Moon, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useI18n, type MessageKey } from '../i18n';
+import { formatClock, remainingMs } from '../domain/focus';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
+import { useFocus, useFocusNow } from './focus/FocusProvider';
 import { Clover } from './pixel/Clover';
 
 /** `tab`: also in the phone's bottom tab bar (settings lives behind the header gear there). */
 const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean; tab?: boolean }[] = [
   { to: '/', label: 'nav.today', icon: House, end: true, tab: true },
+  { to: '/focus', label: 'nav.focus', icon: Timer, tab: true },
   { to: '/sleep', label: 'nav.sleep', icon: Moon, tab: true },
   { to: '/settings', label: 'nav.settings', icon: Settings },
 ];
@@ -37,6 +40,34 @@ function MobileSoundButton() {
   );
 }
 
+/** The running pomodoro's countdown beside its nav entry. Hidden from screen readers: it changes every second. */
+function FocusClock({ className = '' }: { className?: string }) {
+  const { timer } = useFocus();
+  const now = useFocusNow();
+  const run = timer.run;
+  if (!run) return null;
+  return (
+    <span aria-hidden className={`flex items-center gap-1.5 tabular-nums ${className}`}>
+      <span
+        className={`size-1.5 shrink-0 rounded-full ${run.phase === 'focus' ? 'bg-accent' : 'bg-clover'} ${run.pausedAt !== null ? 'opacity-40' : ''}`}
+      />
+      {formatClock(remainingMs(run, now))}
+    </span>
+  );
+}
+
+/** Tab bar label for 专注: the countdown while a phase runs. */
+function FocusTabLabel({ label }: { label: string }) {
+  const { timer } = useFocus();
+  if (!timer.run) return <>{label}</>;
+  return (
+    <>
+      <span className="sr-only">{label}</span>
+      <FocusClock />
+    </>
+  );
+}
+
 export function Layout() {
   const { t } = useI18n();
   return (
@@ -63,6 +94,7 @@ export function Layout() {
                 <>
                   <Icon size={18} className={isActive ? 'text-accent' : undefined} />
                   {t(label)}
+                  {to === '/focus' ? <FocusClock className="ml-auto text-[12px] font-normal text-ink-2" /> : null}
                 </>
               )}
             </NavLink>
@@ -116,7 +148,7 @@ export function Layout() {
               {({ isActive }) => (
                 <>
                   <Icon size={22} className={isActive ? 'text-accent' : undefined} />
-                  {t(label)}
+                  {to === '/focus' ? <FocusTabLabel label={t(label)} /> : t(label)}
                 </>
               )}
             </NavLink>
