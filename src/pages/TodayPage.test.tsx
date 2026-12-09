@@ -1,0 +1,63 @@
+// @vitest-environment happy-dom
+import 'fake-indexeddb/auto';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { PurrsistDB } from '../db/db';
+import { createHabit } from '../db/habitsRepo';
+import { toDateStr } from '../lib/dates';
+import { renderApp } from '../test/renderApp';
+
+let db: PurrsistDB | undefined;
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true;
+});
+
+afterEach(async () => {
+  cleanup();
+  await db?.delete();
+  db = undefined;
+});
+
+describe('Today page', () => {
+  it('creates a habit from the empty state and lists it', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    db = app.db;
+
+    await user.click(await screen.findByRole('button', { name: '新习惯' }));
+    await user.type(screen.getByLabelText('名称'), 'Water');
+    await user.click(screen.getByRole('button', { name: '创建' }));
+
+    expect(await screen.findByRole('checkbox', { name: /Water/ })).toBeTruthy();
+    const saved = await app.db.habits.toArray();
+    expect(saved.map((h) => h.name)).toEqual(['Water']);
+  });
+
+  it('checks today off and unchecks it again', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    db = app.db;
+    const today = toDateStr(new Date());
+    const habit = await createHabit(
+      app.db,
+      { name: 'Reading', color: 'blue', startDate: today, nextDayConfirm: false, pinned: false },
+      today,
+    );
+
+    const check = await screen.findByRole('checkbox', { name: /Reading/ });
+    expect(check.getAttribute('aria-checked')).toBe('false');
+
+    await user.click(check);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Reading/ }).getAttribute('aria-checked')).toBe('true'));
+    const done = await app.db.completions.get(`${habit.id}:${today}`);
+    expect(done?.deletedAt).toBeNull();
+
+    await user.click(screen.getByRole('checkbox', { name: /Reading/ }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Reading/ }).getAttribute('aria-checked')).toBe('false'));
+    const undone = await app.db.completions.get(`${habit.id}:${today}`);
+    expect(undone === undefined || undone.deletedAt !== null).toBe(true);
+  });
+});

@@ -142,6 +142,17 @@ export const zh = {
   'settings.about': '关于',
   'settings.version': (p: Params) => `版本 ${p.v}`,
   'settings.licenses': '字体授权（SIL OFL 1.1）',
+  'settings.app': '应用',
+  'settings.installed': '已经装成应用了。',
+  'settings.installHelp': '装成应用后，可以从开始菜单或桌面直接打开，没网也能用。',
+  'settings.installButton': '安装应用',
+  'settings.installManual': '在浏览器菜单里选「安装 Purrsist」或「添加到主屏幕」，就能装成应用。',
+  'settings.offlineReady': '可以离线使用：应用已经保存在这台设备上。',
+  'settings.offlineNotReady': '还不能离线使用：联网打开一次之后就可以了。',
+
+  'pwa.offlineReady': '已经可以离线使用了',
+  'pwa.updateReady': '有新版本可用',
+  'pwa.reload': '刷新',
 
   'export.done': '备份已下载',
   'import.title': '用这份备份替换当前数据？',

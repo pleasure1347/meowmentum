@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArchiveRestore, Download, Moon, ShieldCheck, Sun, Trash2, Upload } from 'lucide-react';
+import {
+  ArchiveRestore,
+  CircleCheck,
+  CircleDashed,
+  Download,
+  MonitorDown,
+  Moon,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useReportError } from '../components/habit/useReportError';
 import { Button, IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -11,6 +22,7 @@ import { deleteHabit, restoreHabit } from '../db/habitsRepo';
 import { habitColorVar } from '../domain/habitColors';
 import type { Habit } from '../domain/types';
 import { useI18n } from '../i18n';
+import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
 import { useTheme, type Theme } from '../lib/theme';
 import { useToday } from '../lib/today';
 
@@ -35,6 +47,7 @@ export function SettingsPage() {
       <h1 className="pixel pixel-36 mb-8 text-ink">{t('settings.title')}</h1>
       <div className="flex flex-col gap-8">
         <AppearanceSection />
+        <AppSection />
         <DataSection />
         <ArchivedSection habits={archived} />
         <AboutSection />
@@ -80,6 +93,39 @@ function AppearanceSection() {
           ))}
         </div>
       </div>
+    </Section>
+  );
+}
+
+function AppSection() {
+  const { t } = useI18n();
+  const reportError = useReportError();
+  const install = useInstall();
+  const offlineReady = useOfflineReady();
+  const [standalone] = useState(isStandalone);
+  const OfflineIcon = offlineReady ? CircleCheck : CircleDashed;
+
+  return (
+    <Section title={t('settings.app')}>
+      {standalone ? (
+        <p className="text-sm text-ink">{t('settings.installed')}</p>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-sm text-sm leading-relaxed text-ink-2">
+            {t(install ? 'settings.installHelp' : 'settings.installManual')}
+          </p>
+          {install ? (
+            <Button variant="primary" onClick={() => install().catch(reportError)}>
+              <MonitorDown size={16} />
+              {t('settings.installButton')}
+            </Button>
+          ) : null}
+        </div>
+      )}
+      <p className="mt-4 flex items-start gap-2 rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] text-ink-2">
+        <OfflineIcon size={16} className={`mt-0.5 shrink-0 ${offlineReady ? 'text-clover' : 'text-ink-3'}`} />
+        {t(offlineReady ? 'settings.offlineReady' : 'settings.offlineNotReady')}
+      </p>
     </Section>
   );
 }

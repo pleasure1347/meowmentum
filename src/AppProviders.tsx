@@ -1,0 +1,22 @@
+import type { ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
+import { ToastProvider } from './components/ui/Toast';
+import type { PurrsistDB } from './db/db';
+import { DbProvider } from './db/DbContext';
+import { I18nProvider } from './i18n';
+import { TodayProvider } from './lib/today';
+
+/** Everything the screens expect around them. UI tests use the same tree with a test database. */
+export function AppProviders({ db, children }: { db: PurrsistDB; children: ReactNode }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <DbProvider db={db}>
+        <TodayProvider>
+          <I18nProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </I18nProvider>
+        </TodayProvider>
+      </DbProvider>
+    </MotionConfig>
+  );
+}

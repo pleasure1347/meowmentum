@@ -95,7 +95,7 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
             autoComplete="off"
             aria-invalid={errors.name ? true : undefined}
             aria-describedby={errors.name ? `${ids.name}-err` : undefined}
-            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition placeholder:text-ink-3 focus:border-accent"
+            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink pointer-coarse:text-base outline-none transition placeholder:text-ink-3 focus:border-accent"
           />
           {errors.name ? (
             <p id={`${ids.name}-err`} className="mt-1.5 text-[13px] text-danger">
@@ -143,7 +143,7 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
             max={today}
             onChange={(e) => set('startDate', e.target.value)}
             aria-invalid={errors.startDate ? true : undefined}
-            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition focus:border-accent"
+            className="h-11 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink pointer-coarse:text-base outline-none transition focus:border-accent"
           />
           <p className={`mt-1.5 text-[13px] ${errors.startDate ? 'text-danger' : 'text-ink-3'}`}>
             {errors.startDate ?? t('form.startDateHelp')}
