@@ -1,18 +1,29 @@
 import { isDateStr } from '../lib/dates';
 import { isHabitColor } from '../domain/habitColors';
 import type { LedgerEntry } from '../domain/economy';
+import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 import type { PurrsistDB } from './db';
 
 export const BACKUP_APP = 'purrsist';
-/** v2 (phase 3) adds check-ins and the ledger; v1 files import with both empty. */
-export const BACKUP_SCHEMA_VERSION = 2;
+/**
+ * v2 (phase 3) adds check-ins and the ledger; v3 (phase 4) adds sleep records
+ * and `habit.autoCheck`. Older files import with those empty / null.
+ */
+export const BACKUP_SCHEMA_VERSION = 3;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
   schemaVersion: number;
   exportedAt: string;
-  data: { habits: Habit[]; completions: Completion[]; kv: KeyValue[]; checkIns: CheckIn[]; ledger: LedgerEntry[] };
+  data: {
+    habits: Habit[];
+    completions: Completion[];
+    kv: KeyValue[];
+    checkIns: CheckIn[];
+    ledger: LedgerEntry[];
+    sleep: SleepRecord[];
+  };
 }
 
 export type BackupErrorCode = 'invalid' | 'newer-version';
@@ -28,18 +39,19 @@ export class BackupError extends Error {
 
 /** Full snapshot, tombstones included, so a restore is exact. */
 export async function createBackup(db: PurrsistDB, now = new Date()): Promise<BackupFile> {
-  const [habits, completions, kv, checkIns, ledger] = await Promise.all([
+  const [habits, completions, kv, checkIns, ledger, sleep] = await Promise.all([
     db.habits.toArray(),
     db.completions.toArray(),
     db.kv.toArray(),
     db.checkIns.toArray(),
     db.ledger.toArray(),
+    db.sleep.toArray(),
   ]);
   return {
     app: BACKUP_APP,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
-    data: { habits, completions, kv, checkIns, ledger },
+    data: { habits, completions, kv, checkIns, ledger, sleep },
   };
 }
 
@@ -64,6 +76,7 @@ function isHabit(r: unknown): r is Habit {
     typeof r.nextDayConfirm === 'boolean' &&
     isNumOrNull(r.pinnedAt) &&
     isNumOrNull(r.archivedAt) &&
+    (r.autoCheck === undefined || r.autoCheck === null || r.autoCheck === 'sleep') &&
     isSync(r)
   );
 }
@@ -111,6 +124,20 @@ function isLedgerEntry(r: unknown): r is LedgerEntry {
   );
 }
 
+function isSleepRecord(r: unknown): r is SleepRecord {
+  return (
+    isObj(r) &&
+    isDateStr(r.id) &&
+    r.id === r.night &&
+    isTimeStr(r.bedtime) &&
+    isTimeStr(r.wake) &&
+    SLEEP_QUALITIES.includes(r.quality as SleepRecord['quality']) &&
+    isStr(r.note) &&
+    (r.source === 'on-time' || r.source === 'backfill') &&
+    isSync(r)
+  );
+}
+
 function isKeyValue(r: unknown): r is KeyValue {
   return isObj(r) && isStr(r.key) && isNum(r.updatedAt) && 'value' in r;
 }
@@ -123,33 +150,44 @@ export function parseBackup(raw: unknown): BackupFile {
   if (raw.schemaVersion > BACKUP_SCHEMA_VERSION) throw new BackupError('newer-version');
   const data = raw.data;
   if (!isObj(data)) throw new BackupError('invalid');
-  const { habits, completions, kv = [], checkIns = [], ledger = [] } = data;
+  const { habits, completions, kv = [], checkIns = [], ledger = [], sleep = [] } = data;
   if (
     !Array.isArray(habits) ||
     !Array.isArray(completions) ||
     !Array.isArray(kv) ||
     !Array.isArray(checkIns) ||
     !Array.isArray(ledger) ||
+    !Array.isArray(sleep) ||
     !habits.every(isHabit) ||
     !completions.every(isCompletion) ||
     !kv.every(isKeyValue) ||
     !checkIns.every(isCheckIn) ||
-    !ledger.every(isLedgerEntry)
+    !ledger.every(isLedgerEntry) ||
+    !sleep.every(isSleepRecord)
   ) {
     throw new BackupError('invalid');
   }
-  return { app: BACKUP_APP, schemaVersion: raw.schemaVersion, exportedAt: raw.exportedAt, data: { habits, completions, kv, checkIns, ledger } };
+  // Habits from before v3 have no autoCheck field: they are ordinary habits.
+  const normalized = habits.map((h) => ({ ...h, autoCheck: h.autoCheck ?? null }));
+  return {
+    app: BACKUP_APP,
+    schemaVersion: raw.schemaVersion,
+    exportedAt: raw.exportedAt,
+    data: { habits: normalized, completions, kv, checkIns, ledger, sleep },
+  };
 }
 
 /** Replace everything on this device with the backup, atomically. */
 export async function restoreBackup(db: PurrsistDB, backup: BackupFile) {
-  await db.transaction('rw', [db.habits, db.completions, db.kv, db.checkIns, db.ledger], async () => {
-    await Promise.all([db.habits.clear(), db.completions.clear(), db.kv.clear(), db.checkIns.clear(), db.ledger.clear()]);
+  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
     await db.habits.bulkPut(backup.data.habits);
     await db.completions.bulkPut(backup.data.completions);
     await db.kv.bulkPut(backup.data.kv);
     await db.checkIns.bulkPut(backup.data.checkIns);
     await db.ledger.bulkPut(backup.data.ledger);
+    await db.sleep.bulkPut(backup.data.sleep);
   });
 }
 

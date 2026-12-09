@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   ArchiveRestore,
+  ChevronDown,
   CircleCheck,
   CircleDashed,
   Download,
@@ -22,10 +23,12 @@ import { Switch } from '../components/ui/Switch';
 import { Button, IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
-import { useDb, useHabits } from '../db/DbContext';
+import { useDb, useHabits, useSleepGoal, useSleepRecords } from '../db/DbContext';
 import { BackupError, backupFileName, createBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup';
 import { deleteHabit, restoreHabit } from '../db/habitsRepo';
+import { createSleepHabit, saveSleepGoal } from '../db/sleepRepo';
 import { habitColorVar } from '../domain/habitColors';
+import { GOAL_MINUTES_MAX, GOAL_MINUTES_MIN, isTimeStr, type SleepGoal } from '../domain/sleep';
 import type { Habit } from '../domain/types';
 import { useI18n } from '../i18n';
 import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
@@ -54,6 +57,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-8">
         <AppearanceSection />
         <SoundSection />
+        <SleepSection />
         <AppSection />
         <DataSection />
         <ArchivedSection habits={archived} />
@@ -63,9 +67,9 @@ export function SettingsPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section>
+    <section id={id} className="scroll-mt-20 md:scroll-mt-8">
       <h2 className="mb-3 px-1 text-[13px] font-semibold uppercase tracking-wide text-ink-3">{title}</h2>
       <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5">{children}</div>
     </section>
@@ -246,6 +250,152 @@ function SoundSection() {
         />
       </div>
     </Section>
+  );
+}
+
+const FIELD =
+  'h-10 w-full rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] text-ink outline-none transition focus:border-accent pointer-coarse:text-base';
+
+/** Goal lengths offered: 4–12 hours in half-hour steps. */
+const GOAL_LENGTHS = Array.from({ length: (GOAL_MINUTES_MAX - GOAL_MINUTES_MIN) / 30 + 1 }, (_, i) => GOAL_MINUTES_MIN + i * 30);
+
+function SleepSection() {
+  const goal = useSleepGoal();
+  const habits = useHabits();
+  const records = useSleepRecords();
+  const { hash } = useLocation();
+  const { t } = useI18n();
+  const loaded = goal !== undefined && habits !== undefined && records !== undefined;
+
+  // The sleep page's "change goal" link lands here (/settings#sleep).
+  useEffect(() => {
+    if (loaded && hash === '#sleep') document.getElementById('sleep')?.scrollIntoView?.({ block: 'start' });
+  }, [loaded, hash]);
+
+  return (
+    <Section id="sleep" title={t('nav.sleep')}>
+      {loaded ? (
+        <>
+          <SleepGoalFields goal={goal} />
+          <SleepHabitStatus habits={habits} hasRecords={records.length > 0} />
+        </>
+      ) : null}
+    </Section>
+  );
+}
+
+function SleepGoalFields({ goal }: { goal: SleepGoal }) {
+  const db = useDb();
+  const { t } = useI18n();
+  const reportError = useReportError();
+  const ids = { bedtime: useId(), length: useId(), help: useId() };
+  // Local copies: the inputs follow typing at once and the database catches up,
+  // so a time field never jumps back to the old value mid-edit.
+  const [bedtime, setBedtime] = useState(goal.bedtime);
+  const [minutes, setMinutes] = useState(goal.minutes);
+  useEffect(() => setBedtime(goal.bedtime), [goal.bedtime]);
+  useEffect(() => setMinutes(goal.minutes), [goal.minutes]);
+  const save = (next: SleepGoal) => saveSleepGoal(db, next).catch(reportError);
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={ids.bedtime} className="text-sm font-medium text-ink">
+            {t('sleepSettings.goalBedtime')}
+          </label>
+          <input
+            id={ids.bedtime}
+            type="time"
+            value={bedtime}
+            aria-describedby={ids.help}
+            onChange={(e) => {
+              const value = e.target.value;
+              setBedtime(value);
+              if (isTimeStr(value)) void save({ bedtime: value, minutes });
+            }}
+            onBlur={() => {
+              if (!isTimeStr(bedtime)) setBedtime(goal.bedtime);
+            }}
+            className={`mt-2 ${FIELD} tabular-nums`}
+          />
+        </div>
+        <div>
+          <label htmlFor={ids.length} className="text-sm font-medium text-ink">
+            {t('sleepSettings.goalHours')}
+          </label>
+          <div className="relative mt-2">
+            <select
+              id={ids.length}
+              value={minutes}
+              aria-describedby={ids.help}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                setMinutes(value);
+                void save({ bedtime: isTimeStr(bedtime) ? bedtime : goal.bedtime, minutes: value });
+              }}
+              className={`${FIELD} appearance-none pr-10`}
+            >
+              {GOAL_LENGTHS.map((m) => (
+                <option key={m} value={m}>
+                  {t('sleep.hm', { h: Math.floor(m / 60), m: m % 60 })}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+          </div>
+        </div>
+      </div>
+      <p id={ids.help} className="mt-2 text-[13px] leading-relaxed text-ink-3">
+        {t('sleepSettings.goalHelp')}
+      </p>
+    </>
+  );
+}
+
+/** The auto-checked early-night habit: on, archived, deleted (rebuild), or not made yet. */
+function SleepHabitStatus({ habits, hasRecords }: { habits: Habit[]; hasRecords: boolean }) {
+  const db = useDb();
+  const today = useToday();
+  const toast = useToast();
+  const reportError = useReportError();
+  const { t } = useI18n();
+  const habit = habits.find((h) => h.autoCheck === 'sleep');
+
+  const rebuild = async () => {
+    try {
+      const created = await createSleepHabit(db, t('sleep.habitName'), today);
+      toast({ message: t('sleepSettings.rebuilt', { name: created.name }) });
+    } catch (error) {
+      reportError(error);
+    }
+  };
+
+  let status: ReactNode;
+  if (habit) {
+    status = (
+      <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+        {t(habit.archivedAt === null ? 'sleepSettings.habitOn' : 'sleepSettings.habitArchived', { name: habit.name })}
+      </p>
+    );
+  } else if (hasRecords) {
+    status = (
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] leading-relaxed text-ink-3">{t('sleepSettings.habitDeleted')}</p>
+        <Button size="sm" onClick={() => void rebuild()}>
+          {t('sleepSettings.rebuild')}
+        </Button>
+      </div>
+    );
+  } else {
+    status = <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t('sleepSettings.habitLater')}</p>;
+  }
+
+  return (
+    <div className="mt-5 border-t border-line pt-5">
+      <p className="text-sm font-medium text-ink">{t('sleepSettings.habit')}</p>
+      {status}
+    </div>
   );
 }
 

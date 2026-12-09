@@ -9,6 +9,7 @@ import type { Habit } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
 import { useToday } from '../../lib/today';
+import { useSleepForm } from '../sleep/SleepFormProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useToast } from '../ui/Toast';
 import { useReportError } from './useReportError';
@@ -28,9 +29,16 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
   const reportError = useReportError();
   const [pending, setPending] = useState<Pending | null>(null);
   const wallet = useWallet();
+  const openSleepForm = useSleepForm();
 
   const toggleDay = useCallback(
     (habit: Habit, date: DateStr, done: boolean) => {
+      // The 早睡 habit follows the sleep records: its check opens that night's record.
+      if (habit.autoCheck === 'sleep') {
+        if (date >= today) toast({ message: t('sleep.tonightLater') });
+        else openSleepForm({ night: date });
+        return;
+      }
       const kind = classifyDay(habit, date, today);
       if (kind === 'past') {
         // A backfill needs a card; with none and no fish to buy one, explain instead of asking.
@@ -43,7 +51,7 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
       }
       setDayDone(db, habit.id, date, done, today).then(() => playSfx(done ? 'check' : 'uncheck'), reportError);
     },
-    [db, today, reportError, wallet, toast, t],
+    [db, today, reportError, wallet, toast, t, openSleepForm],
   );
 
   const needsPurchase = pending?.kind === 'backfill' && (wallet?.cards ?? 0) < 1;

@@ -2,8 +2,10 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
+import { sleepHabitTarget, type SleepGoal, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/types';
-import { loadWallet } from './economyRepo';
+import { loadWallet, walletTables } from './economyRepo';
+import { loadSleepGoal } from './sleepRepo';
 import type { PurrsistDB } from './db';
 
 const DbContext = createContext<PurrsistDB | null>(null);
@@ -61,11 +63,32 @@ export function daysFor(index: DoneIndex, habitId: string): ReadonlyMap<DateStr,
 /** Fish, clovers and cards, summed live from the records. `undefined` while loading. */
 export function useWallet(): Wallet | undefined {
   const db = useDb();
-  return useLiveQuery(() => db.transaction('r', db.checkIns, db.completions, db.ledger, () => loadWallet(db)), [db]);
+  return useLiveQuery(() => db.transaction('r', walletTables(db), () => loadWallet(db)), [db]);
 }
 
 /** Dates with a live check-in (on time or backfilled). `undefined` while loading. */
 export function useCheckIns(): CheckIn[] | undefined {
   const db = useDb();
   return useLiveQuery(async () => (await db.checkIns.toArray()).filter((c) => c.deletedAt === null), [db]);
+}
+
+/** Live sleep records, oldest night first. `undefined` while loading. */
+export function useSleepRecords(): SleepRecord[] | undefined {
+  const db = useDb();
+  return useLiveQuery(
+    async () => (await db.sleep.orderBy('night').toArray()).filter((r) => r.deletedAt === null),
+    [db],
+  );
+}
+
+/** The sleep goal (bedtime and length), defaults filled in. `undefined` while loading. */
+export function useSleepGoal(): SleepGoal | undefined {
+  const db = useDb();
+  return useLiveQuery(() => loadSleepGoal(db), [db]);
+}
+
+/** Whether a sleep save marks the 早睡 habit (it exists, or the first record makes it). `undefined` while loading. */
+export function useSleepHabitChecked(): boolean | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => sleepHabitTarget(await db.habits.toArray()) !== null, [db]);
 }

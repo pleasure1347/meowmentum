@@ -9,7 +9,14 @@ export type DomainErrorCode =
   | 'max-cards'
   | 'not-enough-fish'
   | 'already-checked-in'
-  | 'nothing-to-fill';
+  | 'nothing-to-fill'
+  | 'sleep-night'
+  | 'sleep-time'
+  | 'sleep-zero'
+  | 'sleep-too-long'
+  | 'sleep-quality'
+  | 'sleep-note-too-long'
+  | 'sleep-goal';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -74,5 +74,31 @@ describe('Today page', () => {
     expect(screen.getByRole('img', { name: /小猫醒着/ })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('group', { name: '我的口袋' }).textContent).toMatch(/^小鱼干10四叶草[01]/));
     expect(await app.db.checkIns.count()).toBe(1);
+  });
+
+  it('records last night from the summary row: early habit checked, +2 for the night, +2 for the check', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    db = app.db;
+
+    await user.click(await screen.findByRole('button', { name: /昨晚的睡眠还没记录/ }));
+    fireEvent.change(await screen.findByLabelText('入睡'), { target: { value: '23:40' } });
+    fireEvent.change(screen.getByLabelText('起床'), { target: { value: '07:10' } });
+    await user.click(screen.getByRole('radio', { name: '4 分：不错' }));
+    // An early night shows both rewards on the button: +2 for the record, +2 for the 早睡 check.
+    expect(screen.getByRole('button', { name: /^保存\s*\+4/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('入睡'), { target: { value: '01:10' } });
+    expect(screen.getByRole('button', { name: /^保存\s*\+2/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('入睡'), { target: { value: '23:40' } });
+    await user.click(screen.getByRole('button', { name: /^保存/ }));
+
+    expect(await screen.findByRole('button', { name: /昨晚 7.5h · 23:40 入睡/ })).toBeTruthy();
+    expect(await screen.findByText('记好了 · +4 小鱼干')).toBeTruthy();
+    // Next-day habit: last night is yesterday's cell; tonight's cell stays open.
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /早睡」（昨天）/ }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.getByRole('checkbox', { name: /早睡」（今天）/ }).getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(screen.getByRole('group', { name: '我的口袋' }).textContent).toMatch(/^小鱼干4四叶草0/));
+    const saved = await app.db.sleep.toArray();
+    expect(saved.map((r) => [r.bedtime, r.wake, r.quality, r.source])).toEqual([['23:40', '07:10', 4, 'on-time']]);
   });
 });

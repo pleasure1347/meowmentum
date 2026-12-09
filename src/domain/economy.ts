@@ -1,5 +1,6 @@
 import type { DateStr } from '../lib/dates';
-import type { SyncFields } from './types';
+import { SLEEP_FISH } from './sleep';
+import type { CompletionSource, SyncFields } from './types';
 
 export const HABIT_FISH = 2;
 export const CARD_PRICE = 60;
@@ -15,13 +16,29 @@ export interface Wallet {
 
 export interface WalletSources {
   checkIns: readonly { fish: number; clover: boolean; deletedAt: number | null }[];
-  /** Live habit completions (every source earns, backfills included). */
-  completionCount: number;
+  /** Habit check marks; `auto`: the habit is checked from sleep records. */
+  completions: readonly WalletCompletion[];
   ledger: readonly { fish: number; clovers: number; cards: number; deletedAt: number | null }[];
+  /** Sleep records: only last night's (`on-time`) earns fish (SPEC §5). */
+  sleeps: readonly { source: 'on-time' | 'backfill'; deletedAt: number | null }[];
 }
 
-export function computeWallet({ checkIns, completionCount, ledger }: WalletSources): Wallet {
-  const wallet: Wallet = { fish: completionCount * HABIT_FISH, clovers: 0, cards: 0 };
+export interface WalletCompletion {
+  source: CompletionSource;
+  auto: boolean;
+  deletedAt: number | null;
+}
+
+/**
+ * Every live check mark pays, backfills included (they cost a card), except
+ * the free automatic marks on older nights: the early-night habit is checked
+ * from backfilled sleep records without a card, and only last night pays
+ * (2026-12-09 user decision).
+ */
+export const completionEarns = (c: WalletCompletion): boolean => c.deletedAt === null && !(c.auto && c.source === 'backfill');
+
+export function computeWallet({ checkIns, completions, ledger, sleeps }: WalletSources): Wallet {
+  const wallet: Wallet = { fish: completions.filter(completionEarns).length * HABIT_FISH, clovers: 0, cards: 0 };
   for (const c of checkIns) {
     if (c.deletedAt !== null) continue;
     wallet.fish += c.fish;
@@ -32,6 +49,9 @@ export function computeWallet({ checkIns, completionCount, ledger }: WalletSourc
     wallet.fish += e.fish;
     wallet.clovers += e.clovers;
     wallet.cards += e.cards;
+  }
+  for (const s of sleeps) {
+    if (s.deletedAt === null && s.source === 'on-time') wallet.fish += SLEEP_FISH;
   }
   return wallet;
 }

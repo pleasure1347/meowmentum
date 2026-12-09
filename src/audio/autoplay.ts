@@ -1,11 +1,7 @@
 import { onAmbientChange, playAmbient } from './ambient';
 import { unlockAudio } from './context';
+import { isDesktop } from '../lib/device';
 import { getSoundSettings } from './settings';
-
-/** Desktop = a fine pointer and not a phone/tablet: phones never autoplay (SPEC §8). */
-export function isDesktop(): boolean {
-  return window.matchMedia('(pointer: fine)').matches && !/iPhone|iPad|Android/i.test(navigator.userAgent);
-}
 
 let pending = false;
 

@@ -76,21 +76,53 @@ describe('computeWallet', () => {
         { fish: 30, clover: true, ...live },
         { fish: 0, clover: false, ...live },
       ],
-      completionCount: 4,
+      completions: Array.from({ length: 4 }, () => ({ source: 'on-time' as const, auto: false, ...live })),
       ledger: [
         { fish: -60, clovers: 0, cards: 1, ...live },
         { fish: 0, clovers: 0, cards: -1, ...live },
       ],
+      sleeps: [],
     });
     expect(wallet).toEqual({ fish: 10 + 30 + 8 - 60, clovers: 1, cards: 0 });
   });
   it('ignores tombstones and may go negative', () => {
     const wallet = computeWallet({
       checkIns: [{ fish: 10, clover: true, deletedAt: 5 }],
-      completionCount: 0,
+      completions: [],
       ledger: [{ fish: -60, clovers: 0, cards: 1, deletedAt: null }],
+      sleeps: [],
     });
     expect(wallet).toEqual({ fish: -60, clovers: 0, cards: 1 });
+  });
+  it('pays +2 only for last night’s sleep record', () => {
+    const wallet = computeWallet({
+      checkIns: [],
+      completions: [],
+      ledger: [],
+      sleeps: [
+        { source: 'on-time', ...live },
+        { source: 'backfill', ...live },
+        { source: 'on-time', deletedAt: 9 },
+      ],
+    });
+    expect(wallet.fish).toBe(2);
+  });
+  it('pays for every check mark except free automatic ones on older nights', () => {
+    const wallet = computeWallet({
+      checkIns: [],
+      completions: [
+        // A backfill paid for with a card still earns.
+        { source: 'backfill', auto: false, ...live },
+        // The early-night habit's mark for last night earns.
+        { source: 'next-day', auto: true, ...live },
+        // Its free marks on older nights don't (2026-12-09 user decision).
+        { source: 'backfill', auto: true, ...live },
+        { source: 'on-time', auto: false, deletedAt: 3 },
+      ],
+      ledger: [],
+      sleeps: [],
+    });
+    expect(wallet.fish).toBe(4);
   });
 });
 

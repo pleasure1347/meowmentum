@@ -5,17 +5,25 @@ import { buyCardBlock, CARD_PRICE, computeWallet, type LedgerEntry, type Wallet 
 import type { CheckIn } from '../domain/types';
 import type { PurrsistDB } from './db';
 
-/** Sum the wallet from records. Call inside a transaction that includes these tables. */
+/** Every table the wallet is summed from. A transaction that reads the wallet must include all of them. */
+export const walletTables = (db: PurrsistDB) => [db.habits, db.checkIns, db.completions, db.ledger, db.sleep];
+
+/** Sum the wallet from records. Call inside a transaction that includes `walletTables`. */
 export async function loadWallet(db: PurrsistDB): Promise<Wallet> {
-  const [checkIns, completions, ledger] = await Promise.all([
+  const [habits, checkIns, completions, ledger, sleeps] = await Promise.all([
+    db.habits.toArray(),
     db.checkIns.toArray(),
     db.completions.toArray(),
     db.ledger.toArray(),
+    db.sleep.toArray(),
   ]);
+  // Habits checked from sleep records, deleted ones included (their marks are tombstoned with them).
+  const auto = new Set(habits.filter((h) => h.autoCheck != null).map((h) => h.id));
   return computeWallet({
     checkIns,
-    completionCount: completions.filter((c) => c.deletedAt === null).length,
+    completions: completions.map((c) => ({ source: c.source, auto: auto.has(c.habitId), deletedAt: c.deletedAt })),
     ledger,
+    sleeps,
   });
 }
 
@@ -55,7 +63,7 @@ export async function checkIn(db: PurrsistDB, today: DateStr, random = Math.rand
 }
 
 export async function buyCard(db: PurrsistDB, today: DateStr, now = Date.now()) {
-  await db.transaction('rw', db.checkIns, db.completions, db.ledger, async () => {
+  await db.transaction('rw', walletTables(db), async () => {
     const block = buyCardBlock(await loadWallet(db));
     if (block) throw new DomainError(block);
     await db.ledger.put(ledgerEntry({ kind: 'card-buy', fish: -CARD_PRICE, cards: 1, date: today, ref: null }, now));
@@ -64,7 +72,7 @@ export async function buyCard(db: PurrsistDB, today: DateStr, now = Date.now()) 
 
 /** Fill the missed check-in days before the current run, one card each. Returns the filled days. */
 export async function fillCheckInGap(db: PurrsistDB, today: DateStr, now = Date.now()): Promise<DateStr[]> {
-  return db.transaction('rw', db.checkIns, db.completions, db.ledger, async () => {
+  return db.transaction('rw', walletTables(db), async () => {
     const gap = missedGap(await checkInDays(db), today);
     if (gap.length === 0) throw new DomainError('nothing-to-fill');
     const wallet = await loadWallet(db);

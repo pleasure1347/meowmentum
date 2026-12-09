@@ -151,22 +151,26 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
         </div>
 
         <div className="space-y-4 rounded-2xl border border-line bg-surface-2/60 p-4">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p id={ids.nextDay} className="text-sm font-medium text-ink">
-                {t('form.nextDayConfirm')}
-              </p>
-              <p id={ids.nextDayHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
-                {t('form.nextDayConfirmHelp')}
-              </p>
+          {habit?.autoCheck === 'sleep' ? (
+            <p className="text-[13px] leading-relaxed text-ink-2">{t('form.autoSleepNote')}</p>
+          ) : (
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p id={ids.nextDay} className="text-sm font-medium text-ink">
+                  {t('form.nextDayConfirm')}
+                </p>
+                <p id={ids.nextDayHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                  {t('form.nextDayConfirmHelp')}
+                </p>
+              </div>
+              <Switch
+                checked={form.nextDayConfirm}
+                onChange={(v) => set('nextDayConfirm', v)}
+                labelledBy={ids.nextDay}
+                describedBy={ids.nextDayHelp}
+              />
             </div>
-            <Switch
-              checked={form.nextDayConfirm}
-              onChange={(v) => set('nextDayConfirm', v)}
-              labelledBy={ids.nextDay}
-              describedBy={ids.nextDayHelp}
-            />
-          </div>
+          )}
           <div className="h-px bg-line" />
           <div className="flex items-start justify-between gap-4">
             <div>
