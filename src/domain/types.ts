@@ -1,0 +1,48 @@
+import type { DateStr } from '../lib/dates';
+import type { HabitColor } from './habitColors';
+
+/** Fields every synced record carries. Times are epoch milliseconds. */
+export interface SyncFields {
+  createdAt: number;
+  updatedAt: number;
+  /** Soft delete (tombstone) so deletions can sync. */
+  deletedAt: number | null;
+}
+
+export interface Habit extends SyncFields {
+  id: string;
+  name: string;
+  color: HabitColor;
+  /** Position in the Today list (ascending). */
+  order: number;
+  /** First day that counts; days before it are never "missed". */
+  startDate: DateStr;
+  /** Yesterday stays confirmable for free until today ends (e.g. 早睡). */
+  nextDayConfirm: boolean;
+  /** Pinned habit = the one with the latest `pinnedAt`. */
+  pinnedAt: number | null;
+  archivedAt: number | null;
+}
+
+/**
+ * How a completion was recorded:
+ * - `on-time`: checked on the day itself
+ * - `next-day`: confirmed during the free next-day window
+ * - `backfill`: recorded after the free window (shown as a hollow cell)
+ */
+export type CompletionSource = 'on-time' | 'next-day' | 'backfill';
+
+export interface Completion extends SyncFields {
+  /** Deterministic `${habitId}:${date}` so two devices never duplicate a day. */
+  id: string;
+  habitId: string;
+  date: DateStr;
+  source: CompletionSource;
+}
+
+/** Small key-value settings table (synced later where it makes sense). */
+export interface KeyValue {
+  key: string;
+  value: unknown;
+  updatedAt: number;
+}

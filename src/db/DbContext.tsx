@@ -1,0 +1,57 @@
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { DateStr } from '../lib/dates';
+import type { Completion, CompletionSource, Habit } from '../domain/types';
+import type { PurrsistDB } from './db';
+
+const DbContext = createContext<PurrsistDB | null>(null);
+
+/** The active database (real or, later, demo) for everything below. */
+export function DbProvider({ db, children }: { db: PurrsistDB; children: ReactNode }) {
+  return <DbContext value={db}>{children}</DbContext>;
+}
+
+export function useDb(): PurrsistDB {
+  const db = useContext(DbContext);
+  if (!db) throw new Error('useDb must be used inside <DbProvider>');
+  return db;
+}
+
+/** All non-deleted habits (archived included), in list order. `undefined` while loading. */
+export function useHabits(): Habit[] | undefined {
+  const db = useDb();
+  return useLiveQuery(
+    async () =>
+      (await db.habits.toArray())
+        .filter((h) => h.deletedAt === null)
+        .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt),
+    [db],
+  );
+}
+
+/** All live completions. `undefined` while loading. */
+export function useCompletions(): Completion[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.completions.toArray()).filter((c) => c.deletedAt === null), [db]);
+}
+
+export type DoneIndex = Map<string, Map<DateStr, CompletionSource>>;
+
+/** habitId → (date → source) for fast lookups while rendering. */
+export function useDoneIndex(completions: Completion[] | undefined): DoneIndex {
+  return useMemo(() => {
+    const index: DoneIndex = new Map();
+    for (const c of completions ?? []) {
+      let days = index.get(c.habitId);
+      if (!days) index.set(c.habitId, (days = new Map()));
+      days.set(c.date, c.source);
+    }
+    return index;
+  }, [completions]);
+}
+
+const EMPTY_DAYS: ReadonlyMap<DateStr, CompletionSource> = new Map();
+
+export function daysFor(index: DoneIndex, habitId: string): ReadonlyMap<DateStr, CompletionSource> {
+  return index.get(habitId) ?? EMPTY_DAYS;
+}

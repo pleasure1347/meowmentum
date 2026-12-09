@@ -1,0 +1,20 @@
+export type DomainErrorCode =
+  | 'name-empty'
+  | 'name-too-long'
+  | 'start-invalid'
+  | 'start-after-records'
+  | 'habit-not-found'
+  | 'day-not-markable';
+
+/** A rule violation the UI can explain to the user (translated by code). */
+export class DomainError extends Error {
+  readonly code: DomainErrorCode;
+  readonly detail: Record<string, string | number>;
+
+  constructor(code: DomainErrorCode, detail: Record<string, string | number> = {}) {
+    super(code);
+    this.name = 'DomainError';
+    this.code = code;
+    this.detail = detail;
+  }
+}
