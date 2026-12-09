@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 interface ToastInput {
   message: string;
   action?: { label: string; onClick: () => void };
   tone?: 'default' | 'error';
+  /** Stays (with a close button) until acted on, e.g. "a new version is available". */
+  persistent?: boolean;
 }
 
 interface ToastItem extends ToastInput {
@@ -13,19 +17,28 @@ interface ToastItem extends ToastInput {
 
 type ShowToast = (toast: ToastInput) => void;
 
+/** Transient toasts beyond this many drop the oldest; persistent ones never count. */
+const MAX_TRANSIENT = 3;
+
 const ToastContext = createContext<ShowToast | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const seq = useRef(0);
 
-  const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((item) => item.id !== id)), []);
 
   const show = useCallback<ShowToast>(
     (toast) => {
       const id = ++seq.current;
-      setToasts((ts) => [...ts.slice(-2), { ...toast, id }]);
-      setTimeout(() => dismiss(id), toast.action ? 6000 : 3200);
+      setToasts((ts) => {
+        const next = [...ts, { ...toast, id }];
+        const transient = next.filter((item) => !item.persistent);
+        const overflow = new Set(transient.slice(0, -MAX_TRANSIENT).map((item) => item.id));
+        return next.filter((item) => !overflow.has(item.id));
+      });
+      if (!toast.persistent) setTimeout(() => dismiss(id), toast.action ? 6000 : 3200);
     },
     [dismiss],
   );
@@ -63,6 +76,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   }}
                 >
                   {toast.action.label}
+                </button>
+              ) : null}
+              {toast.persistent ? (
+                <button
+                  type="button"
+                  aria-label={t('common.close')}
+                  title={t('common.close')}
+                  className="-my-1 -mr-2 grid size-7 shrink-0 place-items-center rounded-lg text-ink-3 transition hover:bg-surface-2 hover:text-ink"
+                  onClick={() => dismiss(toast.id)}
+                >
+                  <X size={16} />
                 </button>
               ) : null}
             </motion.div>

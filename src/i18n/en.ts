@@ -146,6 +146,17 @@ export const en: Record<keyof typeof zh, Entry> = {
   'settings.about': 'About',
   'settings.version': (p: Params) => `Version ${p.v}`,
   'settings.licenses': 'Font licenses (SIL OFL 1.1)',
+  'settings.app': 'App',
+  'settings.installed': 'Installed as an app.',
+  'settings.installHelp': 'Install it to open it from the Start menu or desktop, even offline.',
+  'settings.installButton': 'Install app',
+  'settings.installManual': 'Choose “Install Purrsist” or “Add to Home Screen” in the browser menu to install it.',
+  'settings.offlineReady': 'Works offline: the app is saved on this device.',
+  'settings.offlineNotReady': 'Not available offline yet: open it once while online.',
+
+  'pwa.offlineReady': 'Ready to work offline',
+  'pwa.updateReady': 'A new version is available',
+  'pwa.reload': 'Reload',
 
   'export.done': 'Backup downloaded',
   'import.title': 'Replace current data with this backup?',
