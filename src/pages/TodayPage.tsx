@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react';
 import { GripVertical, Plus } from 'lucide-react';
+import { playSfx } from '../audio/sfx';
+import { resumePendingAutoplay } from '../audio/autoplay';
+import { CheckInCard } from '../components/checkin/CheckInCard';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
 import { HabitRow } from '../components/habit/HabitRow';
 import { PinnedHabitCard } from '../components/habit/PinnedHabitCard';
@@ -8,9 +11,9 @@ import { TodayProgress } from '../components/habit/TodayProgress';
 import { useDayToggle } from '../components/habit/useDayToggle';
 import { useReportError } from '../components/habit/useReportError';
 import { Clover } from '../components/pixel/Clover';
-import { SleepingCat } from '../components/pixel/SleepingCat';
+import { CatCompanion, catMood } from '../components/pixel/CatCompanion';
 import { Button } from '../components/ui/Button';
-import { daysFor, useCompletions, useDb, useDoneIndex, useHabits, type DoneIndex } from '../db/DbContext';
+import { daysFor, useCheckIns, useCompletions, useDb, useDoneIndex, useHabits, type DoneIndex } from '../db/DbContext';
 import { reorderHabits } from '../db/habitsRepo';
 import { nextHabitColor } from '../domain/habitColors';
 import { dueDay } from '../domain/habitDays';
@@ -31,6 +34,7 @@ function greetingKey(hour: number): MessageKey {
 export function TodayPage() {
   const habits = useHabits();
   const completions = useCompletions();
+  const checkIns = useCheckIns();
   const index = useDoneIndex(completions);
   const today = useToday();
   const { t, fmt } = useI18n();
@@ -39,13 +43,23 @@ export function TodayPage() {
 
   const active = useMemo(() => (habits ?? []).filter((h) => h.archivedAt === null), [habits]);
   const summaries = useMemo(() => summarize(active, index, today), [active, index, today]);
+  const loaded = habits !== undefined && completions !== undefined;
+  const done = active.filter((h) => daysFor(index, h.id).has(dueDay(h, today))).length;
+  const allDone = active.length > 0 && done === active.length;
 
-  if (habits === undefined || completions === undefined) return null;
+  // Fanfare when the last habit gets checked — not when the page opens already done.
+  const wasAllDone = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    if (wasAllDone.current === false && allDone) playSfx('allDone');
+    wasAllDone.current = allDone;
+  }, [loaded, allDone]);
+
+  if (!loaded) return null;
 
   const pinned = pickPinned(active);
   const listed = active.filter((h) => h.id !== pinned?.id);
-  const done = active.filter((h) => daysFor(index, h.id).has(dueDay(h, today))).length;
-  const allDone = active.length > 0 && done === active.length;
+  const checkedIn = (checkIns ?? []).some((c) => c.date === today);
   const onToggle = (habit: Habit) => (date: DateStr, next: boolean) => toggleDay(habit, date, next);
 
   return (
@@ -59,6 +73,17 @@ export function TodayPage() {
         </div>
         {active.length > 0 ? <TodayProgress done={done} total={active.length} /> : null}
       </header>
+
+      <div className="mb-4">
+        <CheckInCard
+          companion={<CatCompanion mood={catMood(checkedIn, done, active.length)} />}
+          onCheckedIn={({ clover }) => {
+            playSfx(clover ? 'clover' : 'checkin');
+            resumePendingAutoplay();
+          }}
+          onSpend={() => playSfx('coin')}
+        />
+      </div>
 
       {active.length === 0 ? (
         <EmptyState onAdd={() => setFormOpen(true)} />
@@ -269,9 +294,9 @@ function AllDoneBanner() {
 function EmptyState({ onAdd }: { onAdd: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col items-center rounded-3xl border border-line bg-surface px-6 py-14 text-center">
-      <SleepingCat />
-      <h2 className="mt-8 text-lg font-semibold text-ink">{t('today.emptyTitle')}</h2>
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-line-strong px-6 py-10 text-center">
+      <Clover scale={3} lit={0} />
+      <h2 className="mt-5 text-lg font-semibold text-ink">{t('today.emptyTitle')}</h2>
       <p className="mt-1.5 max-w-xs text-sm text-ink-2">{t('today.emptyBody')}</p>
       <Button variant="primary" size="lg" className="mt-6" onClick={onAdd}>
         <Plus size={18} />

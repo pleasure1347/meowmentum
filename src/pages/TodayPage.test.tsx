@@ -60,4 +60,19 @@ describe('Today page', () => {
     const undone = await app.db.completions.get(`${habit.id}:${today}`);
     expect(undone === undefined || undone.deletedAt !== null).toBe(true);
   });
+
+  it('checks in once a day, wakes the cat and pays 10 fish', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    db = app.db;
+
+    expect(await screen.findByRole('img', { name: /小猫在睡觉/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^签到/ }));
+
+    expect(await screen.findByText('今天已签到')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^签到/ })).toBeNull();
+    expect(screen.getByRole('img', { name: /小猫醒着/ })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('group', { name: '我的口袋' }).textContent).toMatch(/^小鱼干10四叶草[01]/));
+    expect(await app.db.checkIns.count()).toBe(1);
+  });
 });

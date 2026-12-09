@@ -63,3 +63,25 @@ export const CAT_PALETTE: Record<string, string> = {
   p: '#f29bb2',
   e: '#2e1f3d',
 };
+
+/**
+ * Dried fish (小鱼干), 14×7, head left. o = outline, f = body,
+ * h = highlight, s = belly shade, e = eye.
+ */
+export const FISH = [
+  '....ooooo....o',
+  '..oohhhhhoo.of',
+  '.ofeffffffoofo',
+  'offfffffffffo.',
+  '.offffffffoofo',
+  '..oosssssoo.of',
+  '....ooooo....o',
+];
+
+export const FISH_PALETTE: Record<string, string> = {
+  o: '#7a4521',
+  f: '#e3a15c',
+  h: '#f6cf93',
+  s: '#c07a3a',
+  e: '#2e1f3d',
+};

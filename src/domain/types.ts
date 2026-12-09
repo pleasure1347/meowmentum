@@ -46,3 +46,17 @@ export interface KeyValue {
   value: unknown;
   updatedAt: number;
 }
+
+/**
+ * One day's check-in; id is the date, so two devices never duplicate a day.
+ * The reward is recorded when it happens (the clover is a random draw), and
+ * balances are summed from these records.
+ */
+export interface CheckIn extends SyncFields {
+  id: DateStr;
+  date: DateStr;
+  /** `backfill`: filled with a card later; joins the streak but earns nothing. */
+  source: 'on-time' | 'backfill';
+  fish: number;
+  clover: boolean;
+}

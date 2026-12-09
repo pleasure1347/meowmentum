@@ -259,3 +259,54 @@ dialog.modal[open]::backdrop {
     transition: none;
   }
 }
+
+/* Companion cat motion. Each is skipped entirely under reduced motion (in JS). */
+@keyframes cat-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.04); }
+}
+.cat-breathe {
+  animation: cat-breathe 3.2s ease-in-out infinite;
+}
+
+/* Waking up: a long squashed stretch, then a little hop. */
+@keyframes cat-wake {
+  0% { transform: scale(1.18, 0.78); }
+  45% { transform: scale(1.22, 0.74); }
+  70% { transform: translateY(-10%) scale(0.94, 1.08); }
+  100% { transform: none; }
+}
+.cat-wake {
+  animation: cat-wake 0.9s ease-out;
+}
+
+/* Everything done: hop and roll over every few seconds. */
+@keyframes cat-roll {
+  0%, 62% { transform: none; }
+  70% { transform: translateY(-12%) rotate(-90deg) scale(0.82); }
+  80% { transform: translateY(-14%) rotate(-200deg) scale(0.82); }
+  90% { transform: translateY(-6%) rotate(-320deg) scale(0.9); }
+  96% { transform: translateY(0) rotate(-360deg) scale(1.06, 0.94); }
+  100% { transform: rotate(-360deg); }
+}
+.cat-roll {
+  animation: cat-roll 4.5s ease-in-out infinite;
+  transform-origin: 50% 60%;
+}
+
+@keyframes eq-bar {
+  0%, 100% { height: 30%; }
+  50% { height: 100%; }
+}
+.eq-bar {
+  height: 60%;
+  animation: eq-bar 0.9s steps(3) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar,
+  .cat-breathe,
+  .cat-wake,
+  .cat-roll {
+    animation: none;
+  }
+}

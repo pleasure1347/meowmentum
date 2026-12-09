@@ -1,5 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { useDb } from '../../db/DbContext';
+import { playSfx } from '../../audio/sfx';
+import { useDb, useWallet } from '../../db/DbContext';
+import { buyCard } from '../../db/economyRepo';
+import { buyCardBlock, CARD_PRICE } from '../../domain/economy';
 import { setDayDone } from '../../db/completionsRepo';
 import { classifyDay } from '../../domain/habitDays';
 import type { Habit } from '../../domain/types';
@@ -24,29 +27,45 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
   const toast = useToast();
   const reportError = useReportError();
   const [pending, setPending] = useState<Pending | null>(null);
+  const wallet = useWallet();
 
   const toggleDay = useCallback(
     (habit: Habit, date: DateStr, done: boolean) => {
       const kind = classifyDay(habit, date, today);
       if (kind === 'past') {
+        // A backfill needs a card; with none and no fish to buy one, explain instead of asking.
+        if (done && wallet && wallet.cards < 1 && buyCardBlock(wallet) !== null) {
+          toast({ message: t('backfill.needCard', { price: CARD_PRICE }), tone: 'error' });
+          return;
+        }
         setPending({ kind: done ? 'backfill' : 'unmark', habit, date });
         return;
       }
-      setDayDone(db, habit.id, date, done, today).catch(reportError);
+      setDayDone(db, habit.id, date, done, today).then(() => playSfx(done ? 'check' : 'uncheck'), reportError);
     },
-    [db, today, reportError],
+    [db, today, reportError, wallet, toast, t],
   );
+
+  const needsPurchase = pending?.kind === 'backfill' && (wallet?.cards ?? 0) < 1;
 
   const dialog = pending ? (
     <ConfirmDialog
       title={t(pending.kind === 'backfill' ? 'backfill.title' : 'unmark.title', { date: fmt.monthDay(pending.date) })}
-      body={t(pending.kind === 'backfill' ? 'backfill.body' : 'unmark.body')}
-      confirmLabel={t(pending.kind === 'backfill' ? 'backfill.confirm' : 'unmark.confirm')}
+      body={pending.kind === 'backfill' ? t('backfill.body', { cards: wallet?.cards ?? 0 }) : t('unmark.body')}
+      confirmLabel={
+        pending.kind === 'backfill'
+          ? needsPurchase
+            ? t('backfill.buyAndConfirm', { price: CARD_PRICE })
+            : t('backfill.confirm')
+          : t('unmark.confirm')
+      }
       tone={pending.kind === 'backfill' ? 'primary' : 'danger'}
       onClose={() => setPending(null)}
       onConfirm={async () => {
         try {
+          if (needsPurchase) await buyCard(db, today);
           await setDayDone(db, pending.habit.id, pending.date, pending.kind === 'backfill', today);
+          playSfx(pending.kind === 'backfill' ? 'check' : 'uncheck');
           if (pending.kind === 'backfill') toast({ message: t('backfill.done', { date: fmt.monthDay(pending.date) }) });
         } catch (error) {
           reportError(error);
