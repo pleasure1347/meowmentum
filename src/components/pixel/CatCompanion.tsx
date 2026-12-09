@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { useI18n } from '../../i18n';
-import { CAT_HAPPY, CAT_SIT } from './catSprites';
+import { CAT_FISH, CAT_HAPPY, CAT_READ, CAT_SIT } from './catSprites';
 import { PixelSprite } from './PixelSprite';
 import { CAT_PALETTE, CAT_SLEEPING } from './sprites';
 
@@ -10,8 +10,11 @@ import { CAT_PALETTE, CAT_SLEEPING } from './sprites';
  * - `awake`: checked in, under half of today's habits done
  * - `happy`: at least half done
  * - `party`: everything done — rolls around
+ * - `focus`: a pomodoro is running — glasses on, reading (SPEC §7)
+ * - `break`: on a break — stretches now and then
+ * - `fish`: a pomodoro just finished — brings a fish
  */
-export type CatMood = 'asleep' | 'awake' | 'happy' | 'party';
+export type CatMood = 'asleep' | 'awake' | 'happy' | 'party' | 'focus' | 'break' | 'fish';
 
 /** Pick the mood from today's check-in and habit progress. */
 export function catMood(checkedIn: boolean, done: number, total: number): CatMood {
@@ -47,8 +50,43 @@ function useFrame(count: number, holds: readonly number[], active: boolean): num
 /** Stable per pose so the frame timer only restarts when the pose changes. */
 const BLINK = [3400, 160] as const;
 const WAG = [650, 650] as const;
+const SWAY = [2200, 900] as const;
 
-const LABEL = { asleep: 'cat.asleep', awake: 'cat.awake', happy: 'cat.happy', party: 'cat.party' } as const;
+const FRAMES: Record<CatMood, readonly (readonly string[])[]> = {
+  asleep: [CAT_SLEEPING],
+  awake: CAT_SIT,
+  happy: CAT_HAPPY,
+  party: CAT_HAPPY,
+  focus: CAT_READ,
+  break: CAT_HAPPY,
+  fish: CAT_FISH,
+};
+// Awake: eyes open, a quick blink now and then. Reading: an unhurried tail. Otherwise a lazy wag.
+const HOLDS: Record<CatMood, readonly number[]> = {
+  asleep: WAG,
+  awake: BLINK,
+  happy: WAG,
+  party: WAG,
+  focus: SWAY,
+  break: WAG,
+  fish: WAG,
+};
+const MOTION: Partial<Record<CatMood, string>> = {
+  asleep: 'cat-breathe',
+  party: 'cat-roll',
+  break: 'cat-stretch',
+  fish: 'cat-hop',
+};
+
+const LABEL = {
+  asleep: 'cat.asleep',
+  awake: 'cat.awake',
+  happy: 'cat.happy',
+  party: 'cat.party',
+  focus: 'cat.focus',
+  break: 'cat.break',
+  fish: 'cat.fish',
+} as const;
 
 /** The home companion: original pixel cat whose pose follows the day. */
 export function CatCompanion({ mood, scale = 4 }: { mood: CatMood; scale?: number }) {
@@ -67,21 +105,11 @@ export function CatCompanion({ mood, scale = 4 }: { mood: CatMood; scale?: numbe
     previous.current = mood;
   }, [mood, reduceMotion]);
 
-  const frames = mood === 'asleep' ? [CAT_SLEEPING] : mood === 'awake' ? CAT_SIT : CAT_HAPPY;
-  // Awake: eyes open, a quick blink now and then. Happy/party: lazy tail wag.
-  const holds = mood === 'awake' ? BLINK : WAG;
-  const frame = useFrame(frames.length, holds, !reduceMotion);
+  const frames = FRAMES[mood];
+  const frame = useFrame(frames.length, HOLDS[mood], !reduceMotion);
   const rows = frames[frame] ?? frames[0]!;
 
-  const motionClass = reduceMotion
-    ? ''
-    : waking
-      ? 'cat-wake'
-      : mood === 'asleep'
-        ? 'cat-breathe'
-        : mood === 'party'
-          ? 'cat-roll'
-          : '';
+  const motionClass = reduceMotion ? '' : waking ? 'cat-wake' : (MOTION[mood] ?? '');
 
   return (
     <div

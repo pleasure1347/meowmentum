@@ -1,6 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { playSfx } from '../../audio/sfx';
-import { useDb, useWallet } from '../../db/DbContext';
+import { useDb, usePomodoroCount, useWallet } from '../../db/DbContext';
+import { syncFocusHabits } from '../../db/focusRepo';
 import { buyCard } from '../../db/economyRepo';
 import { buyCardBlock, CARD_PRICE } from '../../domain/economy';
 import { setDayDone } from '../../db/completionsRepo';
@@ -30,6 +32,8 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
   const [pending, setPending] = useState<Pending | null>(null);
   const wallet = useWallet();
   const openSleepForm = useSleepForm();
+  const navigate = useNavigate();
+  const pomodorosToday = usePomodoroCount(today);
 
   const toggleDay = useCallback(
     (habit: Habit, date: DateStr, done: boolean) => {
@@ -37,6 +41,18 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
       if (habit.autoCheck === 'sleep') {
         if (date >= today) toast({ message: t('sleep.tonightLater') });
         else openSleepForm({ night: date });
+        return;
+      }
+      // A pomodoro-goal habit follows the pomodoros (SPEC §3): finishing the goal checks the day.
+      if (habit.autoCheck === 'focus') {
+        if (!done) toast({ message: t('focus.habitUncheck') });
+        else if (date !== today) toast({ message: t('focus.habitPast') });
+        else {
+          const left = Math.max(0, (habit.focusGoal ?? 0) - (pomodorosToday ?? 0));
+          // Goal already met but unchecked (e.g. just unarchived): check it now.
+          if (left === 0) syncFocusHabits(db, today, today).catch(reportError);
+          else toast({ message: t('focus.habitNeedMore', { n: left }), action: { label: t('focus.habitGo'), onClick: () => navigate('/focus') } });
+        }
         return;
       }
       const kind = classifyDay(habit, date, today);
@@ -51,7 +67,7 @@ export function useDayToggle(): { toggleDay: (habit: Habit, date: DateStr, done:
       }
       setDayDone(db, habit.id, date, done, today).then(() => playSfx(done ? 'check' : 'uncheck'), reportError);
     },
-    [db, today, reportError, wallet, toast, t, openSleepForm],
+    [db, today, reportError, wallet, toast, t, openSleepForm, navigate, pomodorosToday],
   );
 
   const needsPurchase = pending?.kind === 'backfill' && (wallet?.cards ?? 0) < 1;

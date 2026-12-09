@@ -42,6 +42,8 @@ interface I18nValue {
     weekdayShort: (d: DateStr) => string;
     /** 12月 / Dec */
     monthShort: (d: DateStr) => string;
+    /** Local wall-clock time of an instant, 24-hour: 09:05 */
+    clock: (ms: number) => string;
   };
 }
 
@@ -87,6 +89,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         numericDate: df({ month: 'numeric', day: 'numeric' }),
         weekdayShort: df({ weekday: 'short' }),
         monthShort: df({ month: 'short' }),
+        clock: (ms) => {
+          const d = new Date(ms);
+          return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        },
       },
     };
   }, [locale, setLocale]);

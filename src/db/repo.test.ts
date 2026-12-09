@@ -15,6 +15,8 @@ import {
 import { completionId, setDayDone } from './completionsRepo';
 import { checkIn, loadWallet } from './economyRepo';
 import { loadSleepGoal, saveSleep, saveSleepGoal } from './sleepRepo';
+import { loadFocusSettings, recordFocusSession, saveFocusSettings } from './focusRepo';
+import { DEFAULT_FOCUS_SETTINGS } from '../domain/focus';
 import { BackupError, createBackup, parseBackup, restoreBackup } from './backup';
 import { pickPinned } from '../domain/pinned';
 import { DomainError } from '../domain/errors';
@@ -160,15 +162,26 @@ describe('backup', () => {
     await checkIn(db, TODAY, () => 0);
     await saveSleepGoal(db, { bedtime: '23:30', minutes: 450 });
     await saveSleep(db, { night: addDays(TODAY, -1), bedtime: '23:10', wake: '06:40', quality: 4, note: 'ok' }, TODAY, '早睡');
+    await createHabit(db, input({ name: 'Deep work', focusGoal: 1 }), TODAY);
+    await saveFocusSettings(db, { ...DEFAULT_FOCUS_SETTINGS, focusMinutes: 45 });
+    const start = Date.now();
+    await recordFocusSession(
+      db,
+      { id: 'f1', date: TODAY, startedAt: start, endedAt: start + 1_500_000, durationMs: 1_500_000, focusedMs: 1_500_000, status: 'completed', createdAt: 1, updatedAt: 1, deletedAt: null },
+      TODAY,
+    );
     const json = JSON.parse(JSON.stringify(await createBackup(db)));
     const backup = parseBackup(json);
 
     const other = new PurrsistDB(`test-${crypto.randomUUID()}`);
     await createHabit(other, input({ name: 'Old data' }), TODAY);
     await restoreBackup(other, backup);
-    expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Water', '早睡']);
-    expect(await other.completions.count()).toBe(2);
+    expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Deep work', 'Water', '早睡']);
+    expect(await other.completions.count()).toBe(3);
     expect(await other.sleep.toArray()).toEqual(await db.sleep.toArray());
+    expect(await other.focusSessions.toArray()).toEqual(await db.focusSessions.toArray());
+    expect(await other.habits.toArray()).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Deep work', autoCheck: 'focus', focusGoal: 1 })]));
+    expect(await loadFocusSettings(other)).toMatchObject({ focusMinutes: 45 });
     expect(await loadSleepGoal(other)).toEqual({ bedtime: '23:30', minutes: 450 });
     expect(await loadWallet(other)).toEqual(await loadWallet(db));
     await other.delete();
@@ -202,12 +215,20 @@ describe('backup validation edge', () => {
     expect(b.data.checkIns).toEqual([]);
     expect(b.data.ledger).toEqual([]);
     expect(b.data.sleep).toEqual([]);
+    expect(b.data.focusSessions).toEqual([]);
   });
 
   it('reads habits from before v3 as ordinary (not auto-checked) habits', () => {
     const habit = { id: 'h', name: 'Water', color: 'blue', order: 0, startDate: TODAY, nextDayConfirm: false, pinnedAt: null, archivedAt: null, createdAt: 1, updatedAt: 1, deletedAt: null };
     const b = parseBackup({ app: 'purrsist', schemaVersion: 2, exportedAt: 'x', data: { habits: [habit], completions: [] } });
     expect(b.data.habits[0]?.autoCheck).toBeNull();
+    expect(b.data.habits[0]?.focusGoal).toBeNull();
+    // A pomodoro-goal habit needs a goal in range; other habits carry none.
+    const focus = { ...habit, autoCheck: 'focus', focusGoal: 4 };
+    expect(parseBackup({ app: 'purrsist', schemaVersion: 4, exportedAt: 'x', data: { habits: [focus], completions: [] } }).data.habits[0]?.focusGoal).toBe(4);
+    for (const bad of [{ ...focus, focusGoal: 0 }, { ...focus, focusGoal: null }, { ...habit, focusGoal: 2 }]) {
+      expect(() => parseBackup({ app: 'purrsist', schemaVersion: 4, exportedAt: 'x', data: { habits: [bad], completions: [] } })).toThrow(BackupError);
+    }
     expect(() =>
       parseBackup({ app: 'purrsist', schemaVersion: 3, exportedAt: 'x', data: { habits: [{ ...habit, autoCheck: 'focus' }], completions: [] } }),
     ).toThrow(BackupError);

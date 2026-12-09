@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { LedgerEntry } from '../domain/economy';
+import type { FocusSession } from '../domain/focus';
 import type { SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 
@@ -15,6 +16,7 @@ export class PurrsistDB extends Dexie {
   declare checkIns: EntityTable<CheckIn, 'id'>;
   declare ledger: EntityTable<LedgerEntry, 'id'>;
   declare sleep: EntityTable<SleepRecord, 'id'>;
+  declare focusSessions: EntityTable<FocusSession, 'id'>;
 
   constructor(name = 'purrsist') {
     super(name);
@@ -37,6 +39,17 @@ export class PurrsistDB extends Dexie {
           .toCollection()
           .modify((habit: Partial<Habit>) => {
             if (habit.autoCheck === undefined) habit.autoCheck = null;
+          }),
+      );
+    // Phase 5: finished and given-up focus sessions; habits can carry a pomodoro goal.
+    this.version(4)
+      .stores({ focusSessions: 'id, date, updatedAt' })
+      .upgrade((tx) =>
+        tx
+          .table('habits')
+          .toCollection()
+          .modify((habit: Partial<Habit>) => {
+            if (habit.focusGoal === undefined) habit.focusGoal = null;
           }),
       );
   }

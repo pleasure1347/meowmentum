@@ -1,6 +1,7 @@
 import { isDateStr } from '../lib/dates';
 import { isHabitColor } from '../domain/habitColors';
 import type { LedgerEntry } from '../domain/economy';
+import { isFocusGoal, type FocusSession } from '../domain/focus';
 import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 import type { PurrsistDB } from './db';
@@ -8,9 +9,10 @@ import type { PurrsistDB } from './db';
 export const BACKUP_APP = 'purrsist';
 /**
  * v2 (phase 3) adds check-ins and the ledger; v3 (phase 4) adds sleep records
- * and `habit.autoCheck`. Older files import with those empty / null.
+ * and `habit.autoCheck`; v4 (phase 5) adds focus sessions and
+ * `habit.focusGoal`. Older files import with those empty / null.
  */
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -23,6 +25,7 @@ export interface BackupFile {
     checkIns: CheckIn[];
     ledger: LedgerEntry[];
     sleep: SleepRecord[];
+    focusSessions: FocusSession[];
   };
 }
 
@@ -39,19 +42,20 @@ export class BackupError extends Error {
 
 /** Full snapshot, tombstones included, so a restore is exact. */
 export async function createBackup(db: PurrsistDB, now = new Date()): Promise<BackupFile> {
-  const [habits, completions, kv, checkIns, ledger, sleep] = await Promise.all([
+  const [habits, completions, kv, checkIns, ledger, sleep, focusSessions] = await Promise.all([
     db.habits.toArray(),
     db.completions.toArray(),
     db.kv.toArray(),
     db.checkIns.toArray(),
     db.ledger.toArray(),
     db.sleep.toArray(),
+    db.focusSessions.toArray(),
   ]);
   return {
     app: BACKUP_APP,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
-    data: { habits, completions, kv, checkIns, ledger, sleep },
+    data: { habits, completions, kv, checkIns, ledger, sleep, focusSessions },
   };
 }
 
@@ -76,7 +80,9 @@ function isHabit(r: unknown): r is Habit {
     typeof r.nextDayConfirm === 'boolean' &&
     isNumOrNull(r.pinnedAt) &&
     isNumOrNull(r.archivedAt) &&
-    (r.autoCheck === undefined || r.autoCheck === null || r.autoCheck === 'sleep') &&
+    (r.autoCheck === undefined || r.autoCheck === null || r.autoCheck === 'sleep' || r.autoCheck === 'focus') &&
+    // A pomodoro-goal habit needs its goal; every other habit has none.
+    (r.autoCheck === 'focus' ? isFocusGoal(r.focusGoal) : r.focusGoal === undefined || r.focusGoal === null) &&
     isSync(r)
   );
 }
@@ -138,6 +144,22 @@ function isSleepRecord(r: unknown): r is SleepRecord {
   );
 }
 
+function isFocusSession(r: unknown): r is FocusSession {
+  return (
+    isObj(r) &&
+    isStr(r.id) &&
+    isDateStr(r.date) &&
+    isNum(r.startedAt) &&
+    isNum(r.endedAt) &&
+    r.endedAt >= r.startedAt &&
+    isNum(r.durationMs) &&
+    isNum(r.focusedMs) &&
+    r.focusedMs >= 0 &&
+    (r.status === 'completed' || r.status === 'abandoned') &&
+    isSync(r)
+  );
+}
+
 function isKeyValue(r: unknown): r is KeyValue {
   return isObj(r) && isStr(r.key) && isNum(r.updatedAt) && 'value' in r;
 }
@@ -150,7 +172,7 @@ export function parseBackup(raw: unknown): BackupFile {
   if (raw.schemaVersion > BACKUP_SCHEMA_VERSION) throw new BackupError('newer-version');
   const data = raw.data;
   if (!isObj(data)) throw new BackupError('invalid');
-  const { habits, completions, kv = [], checkIns = [], ledger = [], sleep = [] } = data;
+  const { habits, completions, kv = [], checkIns = [], ledger = [], sleep = [], focusSessions = [] } = data;
   if (
     !Array.isArray(habits) ||
     !Array.isArray(completions) ||
@@ -158,28 +180,30 @@ export function parseBackup(raw: unknown): BackupFile {
     !Array.isArray(checkIns) ||
     !Array.isArray(ledger) ||
     !Array.isArray(sleep) ||
+    !Array.isArray(focusSessions) ||
     !habits.every(isHabit) ||
     !completions.every(isCompletion) ||
     !kv.every(isKeyValue) ||
     !checkIns.every(isCheckIn) ||
     !ledger.every(isLedgerEntry) ||
-    !sleep.every(isSleepRecord)
+    !sleep.every(isSleepRecord) ||
+    !focusSessions.every(isFocusSession)
   ) {
     throw new BackupError('invalid');
   }
-  // Habits from before v3 have no autoCheck field: they are ordinary habits.
-  const normalized = habits.map((h) => ({ ...h, autoCheck: h.autoCheck ?? null }));
+  // Habits from before v3 have no autoCheck field (before v4, no focusGoal): ordinary habits.
+  const normalized = habits.map((h) => ({ ...h, autoCheck: h.autoCheck ?? null, focusGoal: h.focusGoal ?? null }));
   return {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,
     exportedAt: raw.exportedAt,
-    data: { habits: normalized, completions, kv, checkIns, ledger, sleep },
+    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions },
   };
 }
 
 /** Replace everything on this device with the backup, atomically. */
 export async function restoreBackup(db: PurrsistDB, backup: BackupFile) {
-  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep];
+  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep, db.focusSessions];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.habits.bulkPut(backup.data.habits);
@@ -188,6 +212,7 @@ export async function restoreBackup(db: PurrsistDB, backup: BackupFile) {
     await db.checkIns.bulkPut(backup.data.checkIns);
     await db.ledger.bulkPut(backup.data.ledger);
     await db.sleep.bulkPut(backup.data.sleep);
+    await db.focusSessions.bulkPut(backup.data.focusSessions);
   });
 }
 

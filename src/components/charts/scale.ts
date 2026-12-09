@@ -16,6 +16,15 @@ export function pickStep(span: number, steps: readonly number[], max = 5): numbe
   return steps.find((s) => span / s <= max) ?? steps[steps.length - 1] ?? 1;
 }
 
+/** Round a value range outwards to clean ticks, at most `maxTicks` intervals. */
+export function niceDomain(lo: number, hi: number, steps: readonly number[], maxTicks = 4) {
+  const step = pickStep(Math.max(hi - lo, steps[0] ?? 1), steps, maxTicks);
+  const min = Math.floor(lo / step) * step;
+  let max = Math.ceil(hi / step) * step;
+  if (max <= min) max = min + step;
+  return { min, max, step, values: ticks(min, max, step) };
+}
+
 /** Bar thickness: about 60% of its slot so the rest stays air, never over 24px, never under 1px. */
 export const barWidthFor = (slot: number) => Math.max(1, Math.min(24, slot * 0.6));
 

@@ -1,9 +1,11 @@
 import { isDateStr, type DateStr } from '../lib/dates';
 import { DomainError } from '../domain/errors';
+import { FOCUS_GOAL_MAX, isFocusGoal } from '../domain/focus';
 import { HABIT_NAME_MAX, validateHabitName } from '../domain/habitDays';
 import type { HabitColor } from '../domain/habitColors';
 import type { Habit } from '../domain/types';
 import { isAlive, type PurrsistDB } from './db';
+import { syncFocusHabits } from './focusRepo';
 
 export interface HabitInput {
   name: string;
@@ -11,6 +13,8 @@ export interface HabitInput {
   startDate: DateStr;
   nextDayConfirm: boolean;
   pinned: boolean;
+  /** Pomodoros a day that check it automatically (SPEC §3); null or absent = checked by hand. */
+  focusGoal?: number | null;
 }
 
 function cleanName(name: string): string {
@@ -22,6 +26,12 @@ function cleanName(name: string): string {
 
 function checkStartDate(startDate: DateStr, today: DateStr) {
   if (!isDateStr(startDate) || startDate > today) throw new DomainError('start-invalid');
+}
+
+function cleanFocusGoal(goal: number | null | undefined): number | null {
+  if (goal === null || goal === undefined) return null;
+  if (!isFocusGoal(goal)) throw new DomainError('focus-goal', { max: FOCUS_GOAL_MAX });
+  return goal;
 }
 
 async function liveHabits(db: PurrsistDB): Promise<Habit[]> {
@@ -37,7 +47,8 @@ async function unpinOthers(db: PurrsistDB, keepId: string | null, now: number) {
 export async function createHabit(db: PurrsistDB, input: HabitInput, today: DateStr, now = Date.now()): Promise<Habit> {
   const name = cleanName(input.name);
   checkStartDate(input.startDate, today);
-  return db.transaction('rw', db.habits, async () => {
+  const focusGoal = cleanFocusGoal(input.focusGoal);
+  const habit = await db.transaction('rw', db.habits, async () => {
     const live = await liveHabits(db);
     const habit: Habit = {
       id: crypto.randomUUID(),
@@ -45,10 +56,12 @@ export async function createHabit(db: PurrsistDB, input: HabitInput, today: Date
       color: input.color,
       order: live.reduce((max, h) => Math.max(max, h.order), -1) + 1,
       startDate: input.startDate,
-      nextDayConfirm: input.nextDayConfirm,
+      // A pomodoro goal is met (or not) during the day itself.
+      nextDayConfirm: focusGoal === null ? input.nextDayConfirm : false,
       pinnedAt: input.pinned ? now : null,
       archivedAt: null,
-      autoCheck: null,
+      autoCheck: focusGoal === null ? null : 'focus',
+      focusGoal,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -57,12 +70,16 @@ export async function createHabit(db: PurrsistDB, input: HabitInput, today: Date
     await db.habits.add(habit);
     return habit;
   });
+  // Pomodoros already finished today count at once.
+  if (focusGoal !== null) await syncFocusHabits(db, today, today, now);
+  return habit;
 }
 
 export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput, today: DateStr, now = Date.now()) {
   const name = cleanName(input.name);
   checkStartDate(input.startDate, today);
-  await db.transaction('rw', db.habits, db.completions, async () => {
+  const focusGoal = cleanFocusGoal(input.focusGoal);
+  const isFocus = await db.transaction('rw', db.habits, db.completions, async () => {
     const habit = await db.habits.get(id);
     if (!isAlive(habit)) throw new DomainError('habit-not-found');
     if (input.startDate > habit.startDate) {
@@ -77,16 +94,25 @@ export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput,
       }
     }
     if (input.pinned && habit.pinnedAt === null) await unpinOthers(db, id, now);
+    const sleep = habit.autoCheck === 'sleep';
+    // The 早睡 habit keeps its sleep rule; any other habit can gain or drop a pomodoro goal.
+    const goal = sleep ? null : focusGoal;
     await db.habits.update(id, {
       name,
       color: input.color,
       startDate: input.startDate,
-      // The 早睡 habit's day is a night, which is only known the next morning.
-      nextDayConfirm: habit.autoCheck === 'sleep' ? true : input.nextDayConfirm,
+      // The 早睡 habit's day is a night, which is only known the next morning;
+      // a pomodoro goal is met (or not) during the day itself.
+      nextDayConfirm: sleep ? true : goal === null ? input.nextDayConfirm : false,
       pinnedAt: input.pinned ? (habit.pinnedAt ?? now) : null,
+      autoCheck: sleep ? 'sleep' : goal === null ? null : 'focus',
+      focusGoal: goal,
       updatedAt: now,
     });
+    return goal !== null;
   });
+  // A lowered (or new) goal may already be met today.
+  if (isFocus) await syncFocusHabits(db, today, today, now);
 }
 
 export async function setPinned(db: PurrsistDB, id: string, pinned: boolean, now = Date.now()) {

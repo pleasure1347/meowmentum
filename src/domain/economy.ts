@@ -1,4 +1,5 @@
 import type { DateStr } from '../lib/dates';
+import { FOCUS_FISH, isFinished } from './focus';
 import { SLEEP_FISH } from './sleep';
 import type { CompletionSource, SyncFields } from './types';
 
@@ -21,6 +22,8 @@ export interface WalletSources {
   ledger: readonly { fish: number; clovers: number; cards: number; deletedAt: number | null }[];
   /** Sleep records: only last night's (`on-time`) earns fish (SPEC §5). */
   sleeps: readonly { source: 'on-time' | 'backfill'; deletedAt: number | null }[];
+  /** Focus sessions: each finished pomodoro earns fish; giving up earns nothing (SPEC §6). */
+  focusSessions: readonly { status: 'completed' | 'abandoned'; deletedAt: number | null }[];
 }
 
 export interface WalletCompletion {
@@ -37,7 +40,7 @@ export interface WalletCompletion {
  */
 export const completionEarns = (c: WalletCompletion): boolean => c.deletedAt === null && !(c.auto && c.source === 'backfill');
 
-export function computeWallet({ checkIns, completions, ledger, sleeps }: WalletSources): Wallet {
+export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions }: WalletSources): Wallet {
   const wallet: Wallet = { fish: completions.filter(completionEarns).length * HABIT_FISH, clovers: 0, cards: 0 };
   for (const c of checkIns) {
     if (c.deletedAt !== null) continue;
@@ -52,6 +55,9 @@ export function computeWallet({ checkIns, completions, ledger, sleeps }: WalletS
   }
   for (const s of sleeps) {
     if (s.deletedAt === null && s.source === 'on-time') wallet.fish += SLEEP_FISH;
+  }
+  for (const s of focusSessions) {
+    if (isFinished(s)) wallet.fish += FOCUS_FISH;
   }
   return wallet;
 }

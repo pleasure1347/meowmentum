@@ -159,7 +159,7 @@ export function SleepFormModal({ night: firstNight, nightEditable, afterCheckIn,
   };
 
   const title = afterCheckIn ? t('sleep.afterCheckInTitle') : own ? t('sleep.editTitle') : t('sleep.recordTitle');
-  const durationText = t('sleep.hm', { h: Math.floor(minutes / 60), m: minutes % 60 });
+  const durationText = t('common.hm', { h: Math.floor(minutes / 60), m: minutes % 60 });
 
   return (
     <Modal title={title} onClose={onClose} initialFocus={bedRef}>

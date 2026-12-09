@@ -2,7 +2,7 @@ import { audioGraph } from './context';
 import { getSoundSettings } from './settings';
 
 /** Original 8-bit effects, synthesized on the spot (no audio files). */
-export type Sfx = 'check' | 'uncheck' | 'checkin' | 'clover' | 'coin' | 'allDone';
+export type Sfx = 'check' | 'uncheck' | 'checkin' | 'clover' | 'coin' | 'allDone' | 'focusStart' | 'focusDone' | 'breakDone';
 
 type Note = [freq: number, start: number, length: number, wave?: OscillatorType, gain?: number];
 
@@ -43,13 +43,35 @@ const SOUNDS: Record<Sfx, Note[]> = {
     [A5, 0.46, 0.1],
     [C6, 0.56, 0.32],
   ],
+  /** A short rising blip: the clock starts. */
+  focusStart: [
+    [E5, 0, 0.05, 'triangle'],
+    [A5, 0.05, 0.05, 'triangle'],
+    [E6, 0.1, 0.14, 'triangle'],
+  ],
+  /** A pomodoro is done: a bright run, then the fish-coin. */
+  focusDone: [
+    [C6, 0, 0.1, 'triangle'],
+    [E6, 0.1, 0.1, 'triangle'],
+    [G6, 0.2, 0.1, 'triangle'],
+    [C7, 0.3, 0.34, 'triangle', 0.8],
+    [B5, 0.72, 0.07],
+    [E6, 0.79, 0.24],
+  ],
+  /** The break is over: a soft ding-dong-ding to call you back. */
+  breakDone: [
+    [G5, 0, 0.16, 'sine', 1.2],
+    [C6, 0.18, 0.16, 'sine', 1.2],
+    [G5, 0.36, 0.3, 'sine', 1.2],
+  ],
 };
 
 export function playSfx(name: Sfx) {
   if (!getSoundSettings().sfx) return;
   const g = audioGraph();
   if (!g) return;
-  // Effects only fire from clicks, so resuming here is allowed.
+  // Most effects fire from clicks, so resuming here is allowed; a timer's end
+  // sound plays because the clock was started with a click earlier.
   if (g.ctx.state !== 'running') void g.ctx.resume();
   const t0 = g.ctx.currentTime + 0.01;
   for (const [freq, start, length, wave = 'square', gain = 1] of SOUNDS[name]) {

@@ -316,6 +316,28 @@ dialog.modal[open]::backdrop {
   transform-origin: 50% 60%;
 }
 
+/* On a break: a long stretch every few seconds. */
+@keyframes cat-stretch {
+  0%, 72%, 100% { transform: none; }
+  80% { transform: scale(1.16, 0.82); }
+  88% { transform: scale(1.2, 0.78); }
+  95% { transform: translateY(-5%) scale(0.96, 1.05); }
+}
+.cat-stretch {
+  animation: cat-stretch 6s ease-in-out infinite;
+}
+
+/* A pomodoro done: little hops while it shows off the fish. */
+@keyframes cat-hop {
+  0%, 55%, 100% { transform: none; }
+  15% { transform: translateY(-9%) scale(0.96, 1.05); }
+  30% { transform: scale(1.06, 0.94); }
+  42% { transform: translateY(-4%); }
+}
+.cat-hop {
+  animation: cat-hop 1.3s ease-out infinite;
+}
+
 @keyframes eq-bar {
   0%, 100% { height: 30%; }
   50% { height: 100%; }
@@ -328,7 +350,9 @@ dialog.modal[open]::backdrop {
   .eq-bar,
   .cat-breathe,
   .cat-wake,
-  .cat-roll {
+  .cat-roll,
+  .cat-stretch,
+  .cat-hop {
     animation: none;
   }
 }

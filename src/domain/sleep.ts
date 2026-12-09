@@ -98,7 +98,7 @@ export function sleepSourceFor(night: DateStr, today: DateStr): SleepRecord['sou
 
 /** The habit fields the 早睡 rules read. */
 interface SleepHabitLike {
-  autoCheck: 'sleep' | null;
+  autoCheck: 'sleep' | 'focus' | null;
   createdAt: number;
   deletedAt: number | null;
   archivedAt: number | null;
