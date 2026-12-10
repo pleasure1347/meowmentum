@@ -2,7 +2,7 @@ import type { DateStr } from '../lib/dates';
 import { DomainError } from '../domain/errors';
 import { classifyDay, sourceForDay } from '../domain/habitDays';
 import type { CompletionSource } from '../domain/types';
-import { isAlive, type PurrsistDB } from './db';
+import { isAlive, type MeowmentumDB } from './db';
 import { spendCardFor, walletTables } from './economyRepo';
 
 export const completionId = (habitId: string, date: DateStr) => `${habitId}:${date}`;
@@ -15,7 +15,7 @@ export const completionId = (habitId: string, date: DateStr) => `${habitId}:${da
  * Returns the source of the (now) recorded completion, or null when unmarked.
  */
 export async function setDayDone(
-  db: PurrsistDB,
+  db: MeowmentumDB,
   habitId: string,
   date: DateStr,
   done: boolean,

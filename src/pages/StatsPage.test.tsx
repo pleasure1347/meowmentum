@@ -4,14 +4,14 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { PurrsistDB } from '../db/db';
+import type { MeowmentumDB } from '../db/db';
 import { archiveHabit, createHabit } from '../db/habitsRepo';
 import type { HabitColor } from '../domain/habitColors';
 import type { CompletionSource } from '../domain/types';
 import { addDays, toDateStr, type DateStr } from '../lib/dates';
 import { renderApp } from '../test/renderApp';
 
-let db: PurrsistDB | undefined;
+let db: MeowmentumDB | undefined;
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -25,13 +25,13 @@ afterEach(async () => {
 
 const today = () => toDateStr(new Date());
 
-async function habit(app: { db: PurrsistDB }, name: string, color: HabitColor, startDaysAgo: number) {
+async function habit(app: { db: MeowmentumDB }, name: string, color: HabitColor, startDaysAgo: number) {
   const t = today();
   return createHabit(app.db, { name, color, startDate: addDays(t, -startDaysAgo), nextDayConfirm: false, pinned: false }, t);
 }
 
 /** Check marks written straight to the table, so a backfill needs no card. */
-async function mark(app: { db: PurrsistDB }, habitId: string, daysAgo: readonly number[], source: CompletionSource = 'on-time') {
+async function mark(app: { db: MeowmentumDB }, habitId: string, daysAgo: readonly number[], source: CompletionSource = 'on-time') {
   const now = Date.now();
   await app.db.completions.bulkPut(
     daysAgo.map((n) => {

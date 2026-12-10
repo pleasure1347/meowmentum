@@ -4,13 +4,13 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PurrsistDB } from '../db/db';
+import type { MeowmentumDB } from '../db/db';
 import { createHabit } from '../db/habitsRepo';
 import { MILESTONES_SEEN_KEY } from '../db/milestonesRepo';
 import { addDays, toDateStr } from '../lib/dates';
 import { renderApp, testDb } from '../test/renderApp';
 
-let db: PurrsistDB | undefined;
+let db: MeowmentumDB | undefined;
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -26,7 +26,7 @@ const today = () => toDateStr(new Date());
 const daysBack = (n: number) => Array.from({ length: n }, (_, i) => addDays(today(), -(i + 1)));
 
 /** A habit done every day of the last `streak` days (today still open). */
-async function habitWithStreak(target: PurrsistDB, name: string, streak: number) {
+async function habitWithStreak(target: MeowmentumDB, name: string, streak: number) {
   const habit = await createHabit(
     target,
     { name, color: 'blue', startDate: addDays(today(), -30), nextDayConfirm: false, pinned: false },
@@ -39,7 +39,7 @@ async function habitWithStreak(target: PurrsistDB, name: string, streak: number)
   return habit;
 }
 
-async function checkInStreak(target: PurrsistDB, streak: number) {
+async function checkInStreak(target: MeowmentumDB, streak: number) {
   const now = Date.now();
   await target.checkIns.bulkPut(
     daysBack(streak).map((date) => ({ id: date, date, source: 'on-time' as const, fish: 10, clover: false, createdAt: now, updatedAt: now, deletedAt: null })),
@@ -47,7 +47,7 @@ async function checkInStreak(target: PurrsistDB, streak: number) {
 }
 
 /** The app has looked at its milestones once (an empty database marks none). */
-async function settled(app: { db: PurrsistDB }) {
+async function settled(app: { db: MeowmentumDB }) {
   await waitFor(async () => expect(await app.db.kv.get(MILESTONES_SEEN_KEY)).toBeTruthy());
 }
 
@@ -220,7 +220,7 @@ describe('Cat page', () => {
 
 describe('shop', () => {
   /** A pocket of fish and clovers, without milestones in the way. */
-  async function pocket(target: PurrsistDB, fish: number, clovers = 0) {
+  async function pocket(target: MeowmentumDB, fish: number, clovers = 0) {
     await target.ledger.put({
       id: crypto.randomUUID(),
       kind: 'card-buy',

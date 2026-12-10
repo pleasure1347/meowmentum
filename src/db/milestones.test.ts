@@ -2,16 +2,16 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addDays, eachDay } from '../lib/dates';
 import { completionId } from './completionsRepo';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { loadWallet, walletTables } from './economyRepo';
 import { createHabit, deleteHabit } from './habitsRepo';
 import { claimNewMilestones, loadMilestones, milestoneTables, MILESTONES_SEEN_KEY } from './milestonesRepo';
 
 const TODAY = '2026-12-09';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {

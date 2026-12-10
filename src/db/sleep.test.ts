@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DomainError } from '../domain/errors';
 import type { SleepInput } from '../domain/sleep';
 import { completionId } from './completionsRepo';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { loadWallet } from './economyRepo';
 import { archiveHabit, createHabit, deleteHabit } from './habitsRepo';
 import { createSleepHabit, deleteSleep, loadSleepGoal, saveSleep, saveSleepGoal } from './sleepRepo';
@@ -12,10 +12,10 @@ import { createSleepHabit, deleteSleep, loadSleepGoal, saveSleep, saveSleepGoal 
 const TODAY = '2026-12-10';
 const LAST_NIGHT = '2026-12-09';
 const NAME = '早睡';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {
@@ -187,7 +187,7 @@ describe('upgrading a phase 3 database', () => {
     });
     old.close();
 
-    const upgraded = new PurrsistDB(name);
+    const upgraded = new MeowmentumDB(name);
     await upgraded.open();
     expect(await upgraded.habits.toArray()).toEqual([expect.objectContaining({ id: 'h1', name: 'Reading', autoCheck: null, updatedAt: 1 })]);
     expect(await upgraded.sleep.count()).toBe(0);

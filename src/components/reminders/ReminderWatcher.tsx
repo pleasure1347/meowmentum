@@ -4,6 +4,7 @@ import { playSfx } from '../../audio/sfx';
 import { useCompletions, useHabits, useReminderSettings } from '../../db/DbContext';
 import { dueReminders } from '../../domain/reminders';
 import { useI18n } from '../../i18n';
+import { IS_DEMO } from '../../lib/demo';
 import { habitLabelNow } from '../../lib/privacy';
 import { useToday } from '../../lib/today';
 import { useToast } from '../ui/Toast';
@@ -12,9 +13,10 @@ const SHOWN_KEY = 'purrsist.remindersShown';
 
 /**
  * Lets UI tests leave reminders off: their result would depend on the time of
- * day the tests run (after 21:30, every screen would get a reminder).
+ * day the tests run (after 21:30, every screen would get a reminder). The
+ * demo has none either.
  */
-export const RemindersEnabled = createContext(true);
+export const RemindersEnabled = createContext(!IS_DEMO);
 
 /** Local wall-clock time, `HH:MM`. */
 const clockNow = () => {

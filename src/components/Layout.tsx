@@ -4,6 +4,7 @@ import { useI18n, type MessageKey } from '../i18n';
 import { formatClock, remainingMs } from '../domain/focus';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
 import { AutoBackupRunner } from './backup/AutoBackupRunner';
+import { DemoBanner } from './demo/DemoBanner';
 import { ReminderWatcher } from './reminders/ReminderWatcher';
 import { MilestoneCelebration } from './celebrate/MilestoneCelebration';
 import { useFocus, useFocusNow } from './focus/FocusProvider';
@@ -129,6 +130,7 @@ export function Layout() {
 
       <main className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-24 md:pt-10">
+          <DemoBanner />
           <Outlet />
         </div>
       </main>

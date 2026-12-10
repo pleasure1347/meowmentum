@@ -29,9 +29,11 @@ import { useToday } from '../../lib/today';
 import { useReportError } from '../habit/useReportError';
 import { useToast } from '../ui/Toast';
 import { habitLabelNow } from '../../lib/privacy';
+import { demoScoped } from '../../lib/demo';
 
 /** The running timer lives on this device only (localStorage), so every tab sees it. */
-export const FOCUS_TIMER_KEY = 'purrsist.focusTimer';
+// A demo tab keeps its own timer, so a real pomodoro never ends up in the demo database.
+export const FOCUS_TIMER_KEY = demoScoped('purrsist.focusTimer');
 /** How long the cat shows off its fish after a pomodoro. */
 const CELEBRATE_MS = 6000;
 
@@ -55,7 +57,7 @@ function storeTimer(timer: FocusTimer) {
 /** Settle the timer in one tab at a time, so a finished pomodoro is handled (and announced) once. */
 function withTimerLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  return locks ? (locks.request('purrsist-focus-timer', fn) as Promise<T>) : fn();
+  return locks ? (locks.request(demoScoped('purrsist-focus-timer'), fn) as Promise<T>) : fn();
 }
 
 /** A focus phase counting down (not paused). */

@@ -4,8 +4,9 @@ import type { LedgerEntry } from '../domain/economy';
 import { isFocusGoal, type FocusSession } from '../domain/focus';
 import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
-import type { PurrsistDB } from './db';
+import type { MeowmentumDB } from './db';
 
+// The app's first name. Kept as the file format's id so older backups still import.
 export const BACKUP_APP = 'purrsist';
 /**
  * v2 (phase 3) adds check-ins and the ledger; v3 (phase 4) adds sleep records
@@ -41,7 +42,7 @@ export class BackupError extends Error {
 }
 
 /** Full snapshot, tombstones included, so a restore is exact. */
-export async function createBackup(db: PurrsistDB, now = new Date()): Promise<BackupFile> {
+export async function createBackup(db: MeowmentumDB, now = new Date()): Promise<BackupFile> {
   const [habits, completions, kv, checkIns, ledger, sleep, focusSessions] = await Promise.all([
     db.habits.toArray(),
     db.completions.toArray(),
@@ -210,7 +211,7 @@ export function parseBackup(raw: unknown): BackupFile {
 }
 
 /** Replace everything on this device with the backup, atomically. */
-export async function restoreBackup(db: PurrsistDB, backup: BackupFile) {
+export async function restoreBackup(db: MeowmentumDB, backup: BackupFile) {
   const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep, db.focusSessions];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
@@ -224,4 +225,4 @@ export async function restoreBackup(db: PurrsistDB, backup: BackupFile) {
   });
 }
 
-export const backupFileName = (date: string) => `purrsist-backup-${date}.json`;
+export const backupFileName = (date: string) => `meowmentum-backup-${date}.json`;

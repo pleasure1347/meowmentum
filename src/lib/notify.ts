@@ -26,7 +26,7 @@ export async function requestNotify(): Promise<NotifyState> {
 export function notify(title: string, body: string, tag: string) {
   if (notifyState() !== 'granted' || document.hasFocus()) return;
   try {
-    const n = new Notification(title, { body, tag, icon: '/pwa-192.png' });
+    const n = new Notification(title, { body, tag, icon: `${import.meta.env.BASE_URL}pwa-192.png` });
     n.onclick = () => {
       window.focus();
       n.close();

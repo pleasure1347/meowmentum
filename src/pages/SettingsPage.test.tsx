@@ -4,13 +4,13 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { PurrsistDB } from '../db/db';
+import type { MeowmentumDB } from '../db/db';
 import { deleteHabit } from '../db/habitsRepo';
 import { loadSleepGoal, saveSleep } from '../db/sleepRepo';
 import { addDays, toDateStr } from '../lib/dates';
 import { renderApp } from '../test/renderApp';
 
-let db: PurrsistDB | undefined;
+let db: MeowmentumDB | undefined;
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;

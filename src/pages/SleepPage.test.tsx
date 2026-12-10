@@ -4,12 +4,12 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { PurrsistDB } from '../db/db';
+import type { MeowmentumDB } from '../db/db';
 import { saveSleep } from '../db/sleepRepo';
 import { addDays, toDateStr } from '../lib/dates';
 import { renderApp } from '../test/renderApp';
 
-let db: PurrsistDB | undefined;
+let db: MeowmentumDB | undefined;
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 /** Log `count` nights ending last night, 23:30 → 07:00 (7.5 h), plus one older night. */
-async function seed(app: { db: PurrsistDB }, count: number) {
+async function seed(app: { db: MeowmentumDB }, count: number) {
   const today = toDateStr(new Date());
   for (let i = 1; i <= count; i++) {
     await saveSleep(app.db, { night: addDays(today, -i), bedtime: '23:30', wake: '07:00', quality: 4, note: '' }, today, 'Early');

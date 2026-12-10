@@ -1,14 +1,14 @@
 import { reachedMilestones, type Milestone } from '../domain/milestones';
-import type { PurrsistDB } from './db';
+import type { MeowmentumDB } from './db';
 
 /** Milestone ids already celebrated, or reached before there were celebrations. Goes into backups with the rest of kv. */
 export const MILESTONES_SEEN_KEY = 'milestonesSeen';
 
 /** Every table milestones are derived from. */
-export const milestoneTables = (db: PurrsistDB) => [db.habits, db.completions, db.checkIns, db.focusSessions];
+export const milestoneTables = (db: MeowmentumDB) => [db.habits, db.completions, db.checkIns, db.focusSessions];
 
 /** Every milestone reached so far, oldest first. Call inside a transaction that includes `milestoneTables`. */
-export async function loadMilestones(db: PurrsistDB): Promise<Milestone[]> {
+export async function loadMilestones(db: MeowmentumDB): Promise<Milestone[]> {
   const [habits, completions, checkIns, focusSessions] = await Promise.all([
     db.habits.toArray(),
     db.completions.toArray(),
@@ -28,7 +28,7 @@ const isIdList = (value: unknown): value is string[] => Array.isArray(value) && 
  * restored older backup) quietly marks everything reached so far and returns
  * nothing: old achievements don't throw a party.
  */
-export async function claimNewMilestones(db: PurrsistDB, reachedIds: readonly string[], now = Date.now()): Promise<string[]> {
+export async function claimNewMilestones(db: MeowmentumDB, reachedIds: readonly string[], now = Date.now()): Promise<string[]> {
   return db.transaction('rw', db.kv, async () => {
     const stored = (await db.kv.get(MILESTONES_SEEN_KEY))?.value;
     if (!isIdList(stored)) {

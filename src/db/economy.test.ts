@@ -1,17 +1,17 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { createHabit } from './habitsRepo';
 import { setDayDone } from './completionsRepo';
 import { buyCard, checkIn, fillCheckInGap, loadWallet } from './economyRepo';
 
 const TODAY = '2026-12-09';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 const never = () => 0.99;
 const always = () => 0;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {

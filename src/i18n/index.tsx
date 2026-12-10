@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toLocalNoon, type DateStr } from '../lib/dates';
+import { IS_DEMO } from '../lib/demo';
 import { en } from './en';
 import type { Entry, Locale, Params } from './types';
 import { zh } from './zh';
@@ -11,14 +12,24 @@ const DICTS: Record<Locale, Record<MessageKey, Entry>> = { zh, en };
 const INTL_LOCALE: Record<Locale, string> = { zh: 'zh-CN', en: 'en-US' };
 const STORAGE_KEY = 'purrsist.locale';
 
-function readLocale(): Locale {
+export function readLocale(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'zh' || saved === 'en') return saved;
+    // Visitors to the demo get their browser's language; the real app starts in Chinese.
+    if (IS_DEMO && !navigator.language.toLowerCase().startsWith('zh')) return 'en';
   } catch {
     // storage unavailable → default
   }
   return 'zh';
+}
+
+/** Translate outside React (e.g. seeding the demo before the app renders). */
+export function translator(locale: Locale): Translate {
+  return (key, params) => {
+    const entry = DICTS[locale][key];
+    return typeof entry === 'function' ? entry(params ?? {}) : entry;
+  };
 }
 
 export type Translate = (key: MessageKey, params?: Params) => string;

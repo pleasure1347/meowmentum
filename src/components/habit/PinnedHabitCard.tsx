@@ -44,7 +44,7 @@ export function PinnedHabitCard({ habit, days, summary, today, onToggle }: Pinne
                 {summary.current}
               </motion.span>
             </AnimatePresence>
-            <span className="pixel pixel-24 text-ink-2">{t('pinned.unit')}</span>
+            <span className="pixel pixel-24 text-ink-2">{t('pinned.unit', { n: summary.current })}</span>
           </p>
           <Link to={`/habit/${habit.id}`} className="mt-4 flex min-w-0 items-center gap-2 rounded-md font-medium text-ink">
             <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />

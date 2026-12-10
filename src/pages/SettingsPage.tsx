@@ -49,6 +49,7 @@ import { notifyState, requestNotify, type NotifyState } from '../lib/notify';
 import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
 import { useTheme } from '../lib/theme';
 import { useToday } from '../lib/today';
+import { IS_DEMO } from '../lib/demo';
 import { setPrivateMode, useHabitLabel, usePrivateMode } from '../lib/privacy';
 import { HabitName } from '../components/habit/HabitName';
 
@@ -901,7 +902,9 @@ function AutoBackupBlock() {
   return (
     <div className="mt-5 border-t border-line pt-5">
       <p className="text-sm font-medium text-ink">{t('autoBackup.title')}</p>
-      {!autoBackupSupported() ? (
+      {IS_DEMO ? (
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t('demo.noBackup')}</p>
+      ) : !autoBackupSupported() ? (
         <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t('autoBackup.unsupported')}</p>
       ) : !state ? null : !folder ? (
         <>
@@ -1005,7 +1008,7 @@ function AboutSection() {
         {t('app.name')} · <span className="text-ink-2">{t('settings.version', { v: __APP_VERSION__ })}</span>
       </p>
       <a
-        href="/licenses/README.txt"
+        href={`${import.meta.env.BASE_URL}licenses/README.txt`}
         target="_blank"
         rel="noreferrer"
         className="mt-2 inline-block text-[13px] text-accent hover:underline"
