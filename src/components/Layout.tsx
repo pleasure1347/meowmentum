@@ -1,16 +1,19 @@
-import { House, Moon, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Cat, ChartColumn, House, Moon, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
+import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { useI18n, type MessageKey } from '../i18n';
 import { formatClock, remainingMs } from '../domain/focus';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
+import { MilestoneCelebration } from './celebrate/MilestoneCelebration';
 import { useFocus, useFocusNow } from './focus/FocusProvider';
 import { Clover } from './pixel/Clover';
 
-/** `tab`: also in the phone's bottom tab bar (settings lives behind the header gear there). */
+/** `tab`: also in the phone's bottom tab bar (settings lives behind the header gear there). SPEC §10. */
 const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean; tab?: boolean }[] = [
   { to: '/', label: 'nav.today', icon: House, end: true, tab: true },
   { to: '/focus', label: 'nav.focus', icon: Timer, tab: true },
   { to: '/sleep', label: 'nav.sleep', icon: Moon, tab: true },
+  { to: '/stats', label: 'nav.stats', icon: ChartColumn, tab: true },
+  { to: '/cat', label: 'nav.cat', icon: Cat, tab: true },
   { to: '/settings', label: 'nav.settings', icon: Settings },
 ];
 
@@ -140,7 +143,7 @@ export function Layout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+                `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
                   isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
                 }`
               }
@@ -155,6 +158,10 @@ export function Layout() {
           ))}
         </div>
       </nav>
+
+      <MilestoneCelebration />
+      {/* A new page starts at its top (Back returns to where you were), not at the last page's scroll. */}
+      <ScrollRestoration />
     </div>
   );
 }

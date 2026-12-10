@@ -2,11 +2,22 @@ import { audioGraph } from './context';
 import { getSoundSettings } from './settings';
 
 /** Original 8-bit effects, synthesized on the spot (no audio files). */
-export type Sfx = 'check' | 'uncheck' | 'checkin' | 'clover' | 'coin' | 'allDone' | 'focusStart' | 'focusDone' | 'breakDone';
+export type Sfx =
+  | 'check'
+  | 'uncheck'
+  | 'checkin'
+  | 'clover'
+  | 'coin'
+  | 'allDone'
+  | 'focusStart'
+  | 'focusDone'
+  | 'breakDone'
+  | 'milestone';
 
 type Note = [freq: number, start: number, length: number, wave?: OscillatorType, gain?: number];
 
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, A5 = 880, B5 = 987.77, C6 = 1046.5, E6 = 1318.5, G6 = 1568, C7 = 2093;
+const E7 = 2637, G7 = 3136;
 
 const SOUNDS: Record<Sfx, Note[]> = {
   check: [
@@ -63,6 +74,18 @@ const SOUNDS: Record<Sfx, Note[]> = {
     [G5, 0, 0.16, 'sine', 1.2],
     [C6, 0.18, 0.16, 'sine', 1.2],
     [G5, 0.36, 0.3, 'sine', 1.2],
+  ],
+  /** A milestone: a little fanfare (ta-da-da-daa, da-daaa) and a sparkle. */
+  milestone: [
+    [G5, 0, 0.09, 'square', 0.8],
+    [C6, 0.09, 0.09, 'square', 0.8],
+    [E6, 0.18, 0.09, 'square', 0.8],
+    [G6, 0.27, 0.18, 'square', 0.8],
+    [E6, 0.47, 0.09, 'square', 0.8],
+    [G6, 0.56, 0.42, 'square', 0.8],
+    [C7, 0.56, 0.42, 'triangle', 0.5],
+    [E7, 1.02, 0.08, 'triangle', 0.4],
+    [G7, 1.1, 0.22, 'triangle', 0.4],
   ],
 };
 

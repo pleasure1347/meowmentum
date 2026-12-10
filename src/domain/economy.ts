@@ -24,6 +24,8 @@ export interface WalletSources {
   sleeps: readonly { source: 'on-time' | 'backfill'; deletedAt: number | null }[];
   /** Focus sessions: each finished pomodoro earns fish; giving up earns nothing (SPEC §6). */
   focusSessions: readonly { status: 'completed' | 'abandoned'; deletedAt: number | null }[];
+  /** Milestones reached so far, each paying its fish (SPEC §9; derived, see `reachedMilestones`). */
+  milestones: readonly { fish: number }[];
 }
 
 export interface WalletCompletion {
@@ -40,7 +42,7 @@ export interface WalletCompletion {
  */
 export const completionEarns = (c: WalletCompletion): boolean => c.deletedAt === null && !(c.auto && c.source === 'backfill');
 
-export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions }: WalletSources): Wallet {
+export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions, milestones }: WalletSources): Wallet {
   const wallet: Wallet = { fish: completions.filter(completionEarns).length * HABIT_FISH, clovers: 0, cards: 0 };
   for (const c of checkIns) {
     if (c.deletedAt !== null) continue;
@@ -59,6 +61,7 @@ export function computeWallet({ checkIns, completions, ledger, sleeps, focusSess
   for (const s of focusSessions) {
     if (isFinished(s)) wallet.fish += FOCUS_FISH;
   }
+  for (const m of milestones) wallet.fish += m.fish;
   return wallet;
 }
 

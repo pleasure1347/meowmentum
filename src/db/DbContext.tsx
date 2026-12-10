@@ -3,10 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
 import type { FocusSession, FocusSettings } from '../domain/focus';
+import type { Milestone } from '../domain/milestones';
 import { sleepHabitTarget, type SleepGoal, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/types';
 import { loadWallet, walletTables } from './economyRepo';
 import { loadFocusSettings, pomodoroCount } from './focusRepo';
+import { loadMilestones, milestoneTables } from './milestonesRepo';
 import { loadSleepGoal } from './sleepRepo';
 import type { PurrsistDB } from './db';
 
@@ -114,4 +116,10 @@ export function usePomodoroCount(date: DateStr): number | undefined {
 export function useSleepHabitChecked(): boolean | undefined {
   const db = useDb();
   return useLiveQuery(async () => sleepHabitTarget(await db.habits.toArray()) !== null, [db]);
+}
+
+/** Every milestone reached so far, oldest first (SPEC §9). `undefined` while loading. */
+export function useMilestones(): Milestone[] | undefined {
+  const db = useDb();
+  return useLiveQuery(() => db.transaction('r', milestoneTables(db), () => loadMilestones(db)), [db]);
 }

@@ -98,3 +98,22 @@ export const CAT_HAPPY = [withTail(sitting(HAPPY_EYES, SMILE), TAIL_CURL), withT
 export const CAT_READ = [withTail(reading, TAIL_CURL), withTail(reading, TAIL_FLAT)];
 /** A pomodoro done: the cat brings a fish in its mouth. */
 export const CAT_FISH = [withTail(overlay(sitting(HAPPY_EYES, MOUTH), FISH_MINI, 7, 10), TAIL_CURL)];
+
+/**
+ * A gold medal held up in both paws (rows 9–15): ribbon from the neck, the
+ * coin on the chest, a white paw gripping each side.
+ */
+const MEDAL_HELD = [
+  '....rr..qq....',
+  '....rr..qq....',
+  '....uuuuuu....',
+  '...umnnmmmu...',
+  'owwunmmmmmuwwo',
+  'owwummmmmduwwo',
+  '.oo.ummddu.oo.',
+];
+
+const proud = overlay(sitting(HAPPY_EYES, SMILE), MEDAL_HELD, 3, 9);
+
+/** A milestone reached: the cat shows off its medal (SPEC §7). */
+export const CAT_BADGE = [withTail(proud, TAIL_CURL), withTail(proud, TAIL_FLAT)];

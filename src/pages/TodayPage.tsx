@@ -38,6 +38,7 @@ import type { Habit } from '../domain/types';
 import { useI18n, type MessageKey } from '../i18n';
 import type { DateStr } from '../lib/dates';
 import { isDesktop } from '../lib/device';
+import { whenNoDialogOpen } from '../lib/dialogs';
 import { useToday } from '../lib/today';
 
 function greetingKey(hour: number): MessageKey {
@@ -74,6 +75,11 @@ export function TodayPage() {
     wasAllDone.current = allDone;
   }, [loaded, allDone]);
 
+  // The sleep question after check-in belongs to this page: leaving it (say,
+  // through a milestone card's link to the wall) drops a question not yet asked.
+  const cancelSleepAsk = useRef(() => {});
+  useEffect(() => () => cancelSleepAsk.current(), []);
+
   if (!loaded) return null;
 
   const pinned = pickPinned(active);
@@ -100,10 +106,19 @@ export function TodayPage() {
             playSfx(clover ? 'clover' : 'checkin');
             resumePendingAutoplay();
             // On a computer, ask about last night right after checking in (SPEC §5),
-            // once the reward animation has played.
+            // once the reward animation has played, and after a milestone card if the
+            // check-in brought one.
             const night = lastNight(today);
             if (isDesktop() && !(sleepRecords ?? []).some((r) => r.night === night)) {
-              setTimeout(() => openSleepForm({ night, afterCheckIn: true }), clover ? 2600 : 1200);
+              cancelSleepAsk.current();
+              let stopWaiting = () => {};
+              const timer = setTimeout(() => {
+                stopWaiting = whenNoDialogOpen(() => openSleepForm({ night, afterCheckIn: true }));
+              }, clover ? 2600 : 1200);
+              cancelSleepAsk.current = () => {
+                clearTimeout(timer);
+                stopWaiting();
+              };
             }
           }}
           onSpend={() => playSfx('coin')}

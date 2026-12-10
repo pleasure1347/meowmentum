@@ -2,6 +2,7 @@ import type { DateStr } from '../lib/dates';
 import { checkInReward, cloverChance, missedGap, streakDayFor } from '../domain/checkin';
 import { DomainError } from '../domain/errors';
 import { buyCardBlock, CARD_PRICE, computeWallet, type LedgerEntry, type Wallet } from '../domain/economy';
+import { reachedMilestones } from '../domain/milestones';
 import type { CheckIn } from '../domain/types';
 import type { PurrsistDB } from './db';
 
@@ -26,6 +27,7 @@ export async function loadWallet(db: PurrsistDB): Promise<Wallet> {
     ledger,
     sleeps,
     focusSessions,
+    milestones: reachedMilestones({ habits, completions, checkIns, focusSessions }),
   });
 }
 

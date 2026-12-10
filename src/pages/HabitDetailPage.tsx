@@ -6,6 +6,9 @@ import { MonthCalendar } from '../components/habit/MonthCalendar';
 import { StatTile } from '../components/habit/StatTile';
 import { useDayToggle } from '../components/habit/useDayToggle';
 import { useReportError } from '../components/habit/useReportError';
+import { HeatmapCard } from '../components/stats/HeatmapCard';
+import { MonthlyRateChart, WeekdayRateChart } from '../components/stats/RateCharts';
+import { RateMeters } from '../components/stats/RateMeters';
 import { IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
@@ -13,9 +16,13 @@ import { daysFor, useCompletions, useDb, useDoneIndex, useHabits } from '../db/D
 import { archiveHabit, deleteHabit, restoreHabit, setPinned } from '../db/habitsRepo';
 import { habitColorVar } from '../domain/habitColors';
 import { pickPinned } from '../domain/pinned';
+import { monthlyRates, rateBetween } from '../domain/stats';
 import { summarizeHabit } from '../domain/streak';
 import { useI18n } from '../i18n';
 import { useToday } from '../lib/today';
+
+/** Counted days before the weekday chart shows: two of every weekday. */
+const WEEKDAY_MIN_DAYS = 14;
 
 export function HabitDetailPage() {
   const { id } = useParams();
@@ -47,7 +54,11 @@ export function HabitDetailPage() {
   }
 
   const days = daysFor(index, habit.id);
-  const summary = summarizeHabit(habit, new Set(days.keys()), today);
+  const done = new Set(days.keys());
+  const summary = summarizeHabit(habit, done, today);
+  // Weekday shares mean little before every weekday has come round twice.
+  const showWeekday = rateBetween(habit, done, habit.startDate, today, today).counted >= WEEKDAY_MIN_DAYS;
+  const showMonthly = monthlyRates(habit, done, today).filter((m) => m.counted > 0).length >= 2;
   const isPinned = pickPinned(habits)?.id === habit.id;
   const archived = habit.archivedAt !== null;
   const dayUnit = t('pinned.unit');
@@ -133,6 +144,21 @@ export function HabitDetailPage() {
           value={summary.rate === null ? t('detail.rateEmpty') : fmt.percent(summary.rate)}
         />
       </section>
+
+      <div className="mt-4 flex flex-col gap-4">
+        <HeatmapCard habit={habit} days={days} today={today} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <RateMeters habit={habit} done={done} today={today} />
+          {showWeekday ? (
+            <WeekdayRateChart habit={habit} done={done} today={today} />
+          ) : (
+            <p className="grid place-items-center rounded-2xl border border-dashed border-line-strong p-4 text-center text-[13px] text-ink-3">
+              {t('habitChart.weekdayWait', { n: WEEKDAY_MIN_DAYS })}
+            </p>
+          )}
+        </div>
+        {showMonthly ? <MonthlyRateChart habit={habit} done={done} today={today} /> : null}
+      </div>
 
       <section className="mt-6 rounded-3xl border border-line bg-surface p-4 sm:p-6" aria-label={t('detail.calendar')}>
         <MonthCalendar habit={habit} days={days} today={today} onToggle={(date, done) => toggleDay(habit, date, done)} />
