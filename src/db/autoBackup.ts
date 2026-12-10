@@ -1,7 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { DateStr } from '../lib/dates';
 import { backupFileName, createBackup } from './backup';
-import type { PurrsistDB } from './db';
+import type { MeowmentumDB } from './db';
 
 /**
  * Daily automatic backup into a folder the user picks (SPEC §11: on a
@@ -12,11 +12,13 @@ import type { PurrsistDB } from './db';
  */
 
 export const AUTO_BACKUP_KEEP = 30;
-const BACKUP_NAME = /^purrsist-backup-\d{4}-\d{2}-\d{2}\.json$/;
+// Files written before the app was renamed (purrsist-…) count too.
+const BACKUP_NAME = /^(?:meowmentum|purrsist)-backup-(\d{4}-\d{2}-\d{2})\.json$/;
+const backupDate = (name: string) => BACKUP_NAME.exec(name)?.[1] ?? '';
 
-/** Backup files to delete so only the newest `keep` remain (names sort by date). */
+/** Backup files to delete so only the newest `keep` remain, oldest date first. */
 export function namesToPrune(names: readonly string[], keep = AUTO_BACKUP_KEEP): string[] {
-  const backups = names.filter((n) => BACKUP_NAME.test(n)).sort();
+  const backups = names.filter((n) => BACKUP_NAME.test(n)).sort((a, b) => backupDate(a).localeCompare(backupDate(b)));
   return backups.slice(0, Math.max(0, backups.length - keep));
 }
 
@@ -33,7 +35,7 @@ export interface BackupFolder {
 }
 
 /** Write today's backup (replacing one already made today), then prune old ones. */
-export async function writeBackupTo(folder: BackupFolder, db: PurrsistDB, today: DateStr): Promise<void> {
+export async function writeBackupTo(folder: BackupFolder, db: MeowmentumDB, today: DateStr): Promise<void> {
   const backup = await createBackup(db);
   const file = await folder.getFileHandle(backupFileName(today), { create: true });
   const out = await file.createWritable();
@@ -96,7 +98,7 @@ const deviceStore: StateStore = { load: loadAutoBackup, save: saveAutoBackup };
  * pass it from a click.
  */
 export async function runAutoBackup(
-  db: PurrsistDB,
+  db: MeowmentumDB,
   today: DateStr,
   { force = false, ask = false, store = deviceStore, now = Date.now() }: { force?: boolean; ask?: boolean; store?: StateStore; now?: number } = {},
 ): Promise<AutoBackupResult> {

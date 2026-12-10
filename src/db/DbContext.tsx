@@ -13,16 +13,16 @@ import { loadMilestones, milestoneTables } from './milestonesRepo';
 import { loadReminderSettings } from './remindersRepo';
 import { loadShop, type ShopState } from './shopRepo';
 import { loadSleepGoal } from './sleepRepo';
-import type { PurrsistDB } from './db';
+import type { MeowmentumDB } from './db';
 
-const DbContext = createContext<PurrsistDB | null>(null);
+const DbContext = createContext<MeowmentumDB | null>(null);
 
 /** The active database (real or, later, demo) for everything below. */
-export function DbProvider({ db, children }: { db: PurrsistDB; children: ReactNode }) {
+export function DbProvider({ db, children }: { db: MeowmentumDB; children: ReactNode }) {
   return <DbContext value={db}>{children}</DbContext>;
 }
 
-export function useDb(): PurrsistDB {
+export function useDb(): MeowmentumDB {
   const db = useContext(DbContext);
   if (!db) throw new Error('useDb must be used inside <DbProvider>');
   return db;

@@ -2,14 +2,14 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { namesToPrune, runAutoBackup, writeBackupTo, type AutoBackupState, type BackupFolder } from './autoBackup';
 import { parseBackup } from './backup';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { createHabit } from './habitsRepo';
 
 const TODAY = '2026-12-10';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {
@@ -54,6 +54,11 @@ describe('namesToPrune', () => {
     expect(namesToPrune(names)).toEqual([day(1)]);
     expect(namesToPrune(names.slice(0, 5))).toEqual([]);
   });
+
+  it('orders old purrsist-… and new meowmentum-… files by date', () => {
+    const names = ['meowmentum-backup-2026-12-02.json', 'purrsist-backup-2026-12-01.json', 'meowmentum-backup-2026-11-30.json'];
+    expect(namesToPrune(names, 2)).toEqual(['meowmentum-backup-2026-11-30.json']);
+  });
 });
 
 describe('writeBackupTo', () => {
@@ -63,12 +68,12 @@ describe('writeBackupTo', () => {
 
     await writeBackupTo(folder, db, TODAY);
 
-    const text = files.get(`purrsist-backup-${TODAY}.json`);
+    const text = files.get(`meowmentum-backup-${TODAY}.json`);
     expect(parseBackup(JSON.parse(text!)).data.habits.map((h) => h.name)).toEqual(['Water']);
     expect(files.has(day(1))).toBe(false);
     expect(files.has(day(2))).toBe(true);
     expect(files.has('keep-me.txt')).toBe(true);
-    expect([...files.keys()].filter((n) => n.startsWith('purrsist-backup-'))).toHaveLength(30);
+    expect([...files.keys()].filter((n) => n.includes('-backup-'))).toHaveLength(30);
   });
 
   it('replaces a backup already made today', async () => {
@@ -77,7 +82,7 @@ describe('writeBackupTo', () => {
     await createHabit(db, { name: 'Reading', color: 'blue', startDate: TODAY, nextDayConfirm: false, pinned: false }, TODAY);
     await writeBackupTo(folder, db, TODAY);
     expect(files.size).toBe(1);
-    expect(JSON.parse(files.get(`purrsist-backup-${TODAY}.json`)!).data.habits).toHaveLength(1);
+    expect(JSON.parse(files.get(`meowmentum-backup-${TODAY}.json`)!).data.habits).toHaveLength(1);
   });
 });
 

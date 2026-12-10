@@ -2,14 +2,14 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBackup, parseBackup } from './backup';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { createHabit, updateHabit, type HabitInput } from './habitsRepo';
 
 const TODAY = '2026-12-10';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {
@@ -77,7 +77,7 @@ describe('upgrading a phase 7 database', () => {
     });
     old.close();
 
-    const upgraded = new PurrsistDB(name);
+    const upgraded = new MeowmentumDB(name);
     await upgraded.open();
     expect(await upgraded.habits.toArray()).toEqual([expect.objectContaining({ id: 'h1', private: false, reminder: null, updatedAt: 1 })]);
     await upgraded.delete();

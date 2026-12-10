@@ -4,15 +4,15 @@ import { isFinished, isFocusSettings, parseFocusSettings, type FocusSession, typ
 import { classifyDay, sourceForDay } from '../domain/habitDays';
 import type { Habit } from '../domain/types';
 import { completionId } from './completionsRepo';
-import type { PurrsistDB } from './db';
+import type { MeowmentumDB } from './db';
 
 export const FOCUS_SETTINGS_KEY = 'focusSettings';
 
-export async function loadFocusSettings(db: PurrsistDB): Promise<FocusSettings> {
+export async function loadFocusSettings(db: MeowmentumDB): Promise<FocusSettings> {
   return parseFocusSettings((await db.kv.get(FOCUS_SETTINGS_KEY))?.value);
 }
 
-export async function saveFocusSettings(db: PurrsistDB, settings: FocusSettings, now = Date.now()) {
+export async function saveFocusSettings(db: MeowmentumDB, settings: FocusSettings, now = Date.now()) {
   if (!isFocusSettings(settings)) throw new DomainError('focus-settings');
   await db.kv.put({ key: FOCUS_SETTINGS_KEY, value: { ...settings }, updatedAt: now });
 }
@@ -21,14 +21,14 @@ export async function saveFocusSettings(db: PurrsistDB, settings: FocusSettings,
  * Change some settings, merged with what is stored right now (in one
  * transaction), so two quick changes in a row never overwrite each other.
  */
-export async function updateFocusSettings(db: PurrsistDB, patch: Partial<FocusSettings>, now = Date.now()) {
+export async function updateFocusSettings(db: MeowmentumDB, patch: Partial<FocusSettings>, now = Date.now()) {
   await db.transaction('rw', db.kv, async () => {
     await saveFocusSettings(db, { ...(await loadFocusSettings(db)), ...patch }, now);
   });
 }
 
 /** Finished pomodoros on a day, from the database. */
-export async function pomodoroCount(db: PurrsistDB, date: DateStr): Promise<number> {
+export async function pomodoroCount(db: MeowmentumDB, date: DateStr): Promise<number> {
   return (await db.focusSessions.where('date').equals(date).toArray()).filter(isFinished).length;
 }
 
@@ -37,7 +37,7 @@ export async function pomodoroCount(db: PurrsistDB, date: DateStr): Promise<numb
  * (SPEC §3). Only ever adds checks: a check stays even if the goal is
  * raised later. Returns the habits checked just now.
  */
-export async function syncFocusHabits(db: PurrsistDB, date: DateStr, today: DateStr, now = Date.now()): Promise<Habit[]> {
+export async function syncFocusHabits(db: MeowmentumDB, date: DateStr, today: DateStr, now = Date.now()): Promise<Habit[]> {
   return db.transaction('rw', [db.habits, db.completions, db.focusSessions], async () => {
     const habits = (await db.habits.toArray()).filter(
       (h) => h.deletedAt === null && h.archivedAt === null && h.autoCheck === 'focus' && h.focusGoal !== null,
@@ -78,7 +78,7 @@ export interface RecordFocusResult {
  * Store a finished or given-up focus. The id comes from the timer, so every
  * tab finishing the same pomodoro writes one row and pays once.
  */
-export async function recordFocusSession(db: PurrsistDB, session: FocusSession, today: DateStr, now = Date.now()): Promise<RecordFocusResult> {
+export async function recordFocusSession(db: MeowmentumDB, session: FocusSession, today: DateStr, now = Date.now()): Promise<RecordFocusResult> {
   return db.transaction('rw', [db.focusSessions, db.habits, db.completions], async () => {
     if (await db.focusSessions.get(session.id)) return { recorded: false, habitsChecked: [] };
     await db.focusSessions.add(session);

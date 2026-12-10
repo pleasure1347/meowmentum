@@ -4,17 +4,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DomainError } from '../domain/errors';
 import { DEFAULT_FOCUS_SETTINGS, type FocusSession } from '../domain/focus';
 import { completionId } from './completionsRepo';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { loadWallet } from './economyRepo';
 import { loadFocusSettings, recordFocusSession, saveFocusSettings, syncFocusHabits, updateFocusSettings } from './focusRepo';
 import { archiveHabit, createHabit, updateHabit, type HabitInput } from './habitsRepo';
 
 const TODAY = '2026-12-09';
 const MIN = 60_000;
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {
@@ -160,7 +160,7 @@ describe('upgrading a phase 4 database', () => {
     });
     old.close();
 
-    const upgraded = new PurrsistDB(name);
+    const upgraded = new MeowmentumDB(name);
     await upgraded.open();
     expect(await upgraded.habits.toArray()).toEqual([expect.objectContaining({ id: 'h1', autoCheck: null, focusGoal: null, updatedAt: 1 })]);
     expect(await upgraded.focusSessions.count()).toBe(0);
@@ -170,7 +170,7 @@ describe('upgrading a phase 4 database', () => {
 
 describe('updateFocusSettings', () => {
   it('merges quick changes with the stored value instead of overwriting them', async () => {
-    const fresh = new PurrsistDB(`test-${crypto.randomUUID()}`);
+    const fresh = new MeowmentumDB(`test-${crypto.randomUUID()}`);
     try {
       await Promise.all([updateFocusSettings(fresh, { focusMinutes: 30 }), updateFocusSettings(fresh, { longBreakEvery: 3 })]);
       expect(await loadFocusSettings(fresh)).toMatchObject({ focusMinutes: 30, longBreakEvery: 3 });

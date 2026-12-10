@@ -40,6 +40,7 @@ import type { DateStr } from '../lib/dates';
 import { isDesktop } from '../lib/device';
 import { whenNoDialogOpen } from '../lib/dialogs';
 import { useToday } from '../lib/today';
+import { IS_DEMO } from '../lib/demo';
 
 function greetingKey(hour: number): MessageKey {
   if (hour < 5) return 'greeting.night';
@@ -344,6 +345,12 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
         <Plus size={18} />
         {t('today.addHabit')}
       </Button>
+      {/* A full page load: the demo starts on its own database. */}
+      {!IS_DEMO ? (
+        <a href={`${import.meta.env.BASE_URL}demo`} className="mt-4 rounded-md text-[13px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">
+          {t('demo.try')}
+        </a>
+      ) : null}
     </div>
   );
 }

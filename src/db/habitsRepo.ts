@@ -5,7 +5,7 @@ import { HABIT_NAME_MAX, validateHabitName } from '../domain/habitDays';
 import { isTimeStr } from '../domain/sleep';
 import type { HabitColor } from '../domain/habitColors';
 import type { Habit } from '../domain/types';
-import { isAlive, type PurrsistDB } from './db';
+import { isAlive, type MeowmentumDB } from './db';
 import { syncFocusHabits } from './focusRepo';
 
 export interface HabitInput {
@@ -45,17 +45,17 @@ function cleanFocusGoal(goal: number | null | undefined): number | null {
   return goal;
 }
 
-async function liveHabits(db: PurrsistDB): Promise<Habit[]> {
+async function liveHabits(db: MeowmentumDB): Promise<Habit[]> {
   return (await db.habits.toArray()).filter((h) => h.deletedAt === null);
 }
 
-async function unpinOthers(db: PurrsistDB, keepId: string | null, now: number) {
+async function unpinOthers(db: MeowmentumDB, keepId: string | null, now: number) {
   for (const h of await liveHabits(db)) {
     if (h.id !== keepId && h.pinnedAt !== null) await db.habits.update(h.id, { pinnedAt: null, updatedAt: now });
   }
 }
 
-export async function createHabit(db: PurrsistDB, input: HabitInput, today: DateStr, now = Date.now()): Promise<Habit> {
+export async function createHabit(db: MeowmentumDB, input: HabitInput, today: DateStr, now = Date.now()): Promise<Habit> {
   const name = cleanName(input.name);
   checkStartDate(input.startDate, today);
   const focusGoal = cleanFocusGoal(input.focusGoal);
@@ -88,7 +88,7 @@ export async function createHabit(db: PurrsistDB, input: HabitInput, today: Date
   return habit;
 }
 
-export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput, today: DateStr, now = Date.now()) {
+export async function updateHabit(db: MeowmentumDB, id: string, input: HabitInput, today: DateStr, now = Date.now()) {
   const name = cleanName(input.name);
   checkStartDate(input.startDate, today);
   const focusGoal = cleanFocusGoal(input.focusGoal);
@@ -131,7 +131,7 @@ export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput,
   if (isFocus) await syncFocusHabits(db, today, today, now);
 }
 
-export async function setPinned(db: PurrsistDB, id: string, pinned: boolean, now = Date.now()) {
+export async function setPinned(db: MeowmentumDB, id: string, pinned: boolean, now = Date.now()) {
   await db.transaction('rw', db.habits, async () => {
     if (pinned) await unpinOthers(db, id, now);
     await db.habits.update(id, { pinnedAt: pinned ? now : null, updatedAt: now });
@@ -139,16 +139,16 @@ export async function setPinned(db: PurrsistDB, id: string, pinned: boolean, now
 }
 
 /** Hide from Today but keep history; position and pin survive for restore/undo. */
-export async function archiveHabit(db: PurrsistDB, id: string, now = Date.now()) {
+export async function archiveHabit(db: MeowmentumDB, id: string, now = Date.now()) {
   await db.habits.update(id, { archivedAt: now, updatedAt: now });
 }
 
-export async function restoreHabit(db: PurrsistDB, id: string, now = Date.now()) {
+export async function restoreHabit(db: MeowmentumDB, id: string, now = Date.now()) {
   await db.habits.update(id, { archivedAt: null, updatedAt: now });
 }
 
 /** Soft-delete the habit and all its completions (tombstones sync later). */
-export async function deleteHabit(db: PurrsistDB, id: string, now = Date.now()) {
+export async function deleteHabit(db: MeowmentumDB, id: string, now = Date.now()) {
   await db.transaction('rw', db.habits, db.completions, async () => {
     await db.habits.update(id, { deletedAt: now, pinnedAt: null, updatedAt: now });
     await db.completions
@@ -160,7 +160,7 @@ export async function deleteHabit(db: PurrsistDB, id: string, now = Date.now()) 
 }
 
 /** Persist a new list order: `ids[i]` gets order `i`. Untouched rows keep their timestamps. */
-export async function reorderHabits(db: PurrsistDB, ids: readonly string[], now = Date.now()) {
+export async function reorderHabits(db: MeowmentumDB, ids: readonly string[], now = Date.now()) {
   await db.transaction('rw', db.habits, async () => {
     for (const [index, id] of ids.entries()) {
       const habit = await db.habits.get(id);

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { autoBackupSupported, runAutoBackup } from '../../db/autoBackup';
 import { useDb } from '../../db/DbContext';
 import { useI18n } from '../../i18n';
+import { IS_DEMO } from '../../lib/demo';
 import { useReportError } from '../habit/useReportError';
 import { useToday } from '../../lib/today';
 import { useToast } from '../ui/Toast';
@@ -21,7 +22,8 @@ export function AutoBackupRunner() {
   const { t } = useI18n();
 
   useEffect(() => {
-    if (!autoBackupSupported()) return;
+    // Never write made-up demo data into the real backup folder.
+    if (IS_DEMO || !autoBackupSupported()) return;
     let cancelled = false;
     runAutoBackup(db, today).then((result) => {
       if (cancelled || result !== 'needs-permission' || localStorage.getItem(ASKED_KEY) === today) return;

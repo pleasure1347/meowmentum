@@ -6,7 +6,7 @@ const nights = (n: string | number) => `${n} ${Number(n) === 1 ? 'night' : 'nigh
 const pomodoros = (n: string | number) => `${n} ${Number(n) === 1 ? 'pomodoro' : 'pomodoros'}`;
 
 export const en: Record<keyof typeof zh, Entry> = {
-  'app.name': 'Purrsist',
+  'app.name': 'Meowmentum',
   'app.tagline': 'Keep going, one purr at a time',
 
   'nav.today': 'Today',
@@ -56,7 +56,7 @@ export const en: Record<keyof typeof zh, Entry> = {
   'habit.confirmYesterdayHint': 'You can still confirm yesterday',
 
   'pinned.label': 'Kept for',
-  'pinned.unit': 'days',
+  'pinned.unit': (p: Params) => (Number(p.n) === 1 ? 'day' : 'days'),
   'pinned.best': (p: Params) => `Best ${days(p.n ?? 0)}`,
 
   'checkin.title': 'Daily check-in',
@@ -213,14 +213,24 @@ export const en: Record<keyof typeof zh, Entry> = {
   'autoBackup.needsPermission': 'The browser needs your OK once more to keep backing up.',
   'autoBackup.continue': 'Keep backing up',
   'autostart.title': 'Open at startup',
-  'autostart.intro': 'A web app can’t set itself to start with your computer, so do this once (Windows). Install Purrsist as an app above first.',
+  'autostart.intro': 'A web app can’t set itself to start with your computer, so do this once (Windows). Install Meowmentum as an app above first.',
   'autostart.edgeTitle': 'Installed with Edge:',
   'autostart.edge1': 'Type edge://apps in Edge’s address bar and press Enter.',
-  'autostart.edge2': 'On Purrsist, click “⋯” → “App settings” and turn on “Auto-start on device login”.',
+  'autostart.edge2': 'On Meowmentum, click “⋯” → “App settings” and turn on “Auto-start on device login”.',
   'autostart.anyTitle': 'Installed with Chrome or another browser:',
   'autostart.any1': 'Press Win + R, type shell:startup and press Enter. A “Startup” folder opens.',
-  'autostart.any2': 'Open the Start menu, find Purrsist and drag it into that folder (this drops a shortcut there).',
+  'autostart.any2': 'Open the Start menu, find Meowmentum and drag it into that folder (this drops a shortcut there).',
   'autostart.any3': 'It opens by itself next time you sign in. To undo, delete that shortcut.',
+  'demo.try': 'Or look around the demo first (made-up data)',
+  'demo.catName': 'Mochi',
+  'demo.water': 'Drink 8 glasses of water',
+  'demo.reading': 'Read for 20 minutes',
+  'demo.exercise': 'Exercise for 30 minutes',
+  'demo.deepWork': 'Deep work',
+  'demo.banner': 'Demo mode: made-up data. Click around freely; nothing real changes.',
+  'demo.leave': 'Leave demo',
+  'demo.loading': 'Setting up the demo…',
+  'demo.noBackup': 'The demo doesn’t back up automatically.',
   'archive.done': (p: Params) => `Archived “${p.name}”`,
   'restore.done': (p: Params) => `Restored “${p.name}”`,
   'delete.title': (p: Params) => `Delete “${p.name}”?`,
@@ -256,7 +266,7 @@ export const en: Record<keyof typeof zh, Entry> = {
   'settings.installed': 'Installed as an app.',
   'settings.installHelp': 'Install it to open it from the Start menu or desktop, even offline.',
   'settings.installButton': 'Install app',
-  'settings.installManual': 'Choose “Install Purrsist” or “Add to Home Screen” in the browser menu to install it.',
+  'settings.installManual': 'Choose “Install Meowmentum” or “Add to Home Screen” in the browser menu to install it.',
   'settings.offlineReady': 'Works offline: the app is saved on this device.',
   'settings.offlineNotReady': 'Not available offline yet: open it once while online.',
 
@@ -632,7 +642,7 @@ export const en: Record<keyof typeof zh, Entry> = {
     `This backup was exported on ${p.date} and holds ${p.habits} habits. Importing replaces all data on this device.`,
   'import.confirm': 'Replace and import',
   'import.done': 'Import complete',
-  'import.invalid': 'This is not a valid Purrsist backup file',
+  'import.invalid': 'This is not a valid Meowmentum backup file',
   'import.newer-version': 'This backup comes from a newer version and cannot be imported yet',
 
   'notFound.title': 'Page not found',

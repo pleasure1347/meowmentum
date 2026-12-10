@@ -1,4 +1,4 @@
-# Purrsist
+# Meowmentum
 
 Personal habit tracker (desktop + iPhone PWA) that doubles as a portfolio piece. The owner is the only user.
 

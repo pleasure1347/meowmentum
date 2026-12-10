@@ -6,10 +6,17 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/**
+ * Where the app is served from. `/` locally (the installed app on 4747 keeps
+ * its identity); the GitHub Pages build sets BASE_PATH=/meowmentum/.
+ */
+const BASE = process.env.BASE_PATH ?? '/';
+
 /** Dark theme page color (src/index.css): splash screen and title bar. */
 const PAGE_DARK = '#0c0914';
 
 export default defineConfig({
+  base: BASE,
   plugins: [
     react(),
     tailwindcss(),
@@ -18,13 +25,13 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       manifest: {
-        id: '/',
-        name: 'Purrsist',
-        short_name: 'Purrsist',
+        id: BASE,
+        name: 'Meowmentum',
+        short_name: 'Meowmentum',
         description: '小猫陪你一起坚持',
         lang: 'zh-CN',
-        start_url: '/',
-        scope: '/',
+        start_url: BASE,
+        scope: BASE,
         display: 'standalone',
         background_color: PAGE_DARK,
         theme_color: PAGE_DARK,
@@ -32,9 +39,9 @@ export default defineConfig({
         // Launching again (e.g. at sign-in) focuses the open window instead of adding one.
         launch_handler: { client_mode: 'focus-existing' },
         icons: [
-          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -43,8 +50,8 @@ export default defineConfig({
         // are cached as pages use them; the 1.4 MB .woff fallback is never needed.
         globPatterns: ['**/*.{html,js,css,svg,png,txt,woff2}'],
         globIgnores: ['**/noto-sans-sc-*.woff2', '**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/licenses\//],
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/licenses\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

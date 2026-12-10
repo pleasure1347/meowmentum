@@ -3,11 +3,11 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { AppProviders } from '../AppProviders';
 import { RemindersEnabled } from '../components/reminders/ReminderWatcher';
-import { PurrsistDB } from '../db/db';
+import { MeowmentumDB } from '../db/db';
 import { routes } from '../routes';
 
 /** A fresh, uniquely named test database. */
-export const testDb = () => new PurrsistDB(`ui-${crypto.randomUUID()}`);
+export const testDb = () => new MeowmentumDB(`ui-${crypto.randomUUID()}`);
 
 /**
  * Renders the real screens at `path` against a test database: a fresh one,

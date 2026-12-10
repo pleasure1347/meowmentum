@@ -9,7 +9,7 @@ import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
  * updatedAt, soft deletes) so Supabase sync can be layered on later.
  * A separate database name (e.g. a demo DB) never touches real data.
  */
-export class PurrsistDB extends Dexie {
+export class MeowmentumDB extends Dexie {
   declare habits: EntityTable<Habit, 'id'>;
   declare completions: EntityTable<Completion, 'id'>;
   declare kv: EntityTable<KeyValue, 'key'>;
@@ -18,6 +18,7 @@ export class PurrsistDB extends Dexie {
   declare sleep: EntityTable<SleepRecord, 'id'>;
   declare focusSessions: EntityTable<FocusSession, 'id'>;
 
+  // The database keeps the app's first name, so data saved before the rename stays.
   constructor(name = 'purrsist') {
     super(name);
     this.version(1).stores({

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { addDays } from '../lib/dates';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import {
   archiveHabit,
   createHabit,
@@ -22,7 +22,7 @@ import { pickPinned } from '../domain/pinned';
 import { DomainError } from '../domain/errors';
 
 const TODAY = '2026-12-09';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 /** Hand out backfill cards directly (as if bought earlier). */
 const grantCards = (n: number) =>
@@ -49,7 +49,7 @@ const input = (over: Partial<HabitInput> = {}): HabitInput => ({
 });
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 
@@ -173,7 +173,7 @@ describe('backup', () => {
     const json = JSON.parse(JSON.stringify(await createBackup(db)));
     const backup = parseBackup(json);
 
-    const other = new PurrsistDB(`test-${crypto.randomUUID()}`);
+    const other = new MeowmentumDB(`test-${crypto.randomUUID()}`);
     await createHabit(other, input({ name: 'Old data' }), TODAY);
     await restoreBackup(other, backup);
     expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Deep work', 'Water', '早睡']);

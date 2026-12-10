@@ -5,12 +5,12 @@ import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOCUS_TIMER_KEY } from '../components/focus/FocusProvider';
-import type { PurrsistDB } from '../db/db';
+import type { MeowmentumDB } from '../db/db';
 import { loadWallet } from '../db/economyRepo';
 import { createHabit } from '../db/habitsRepo';
 import { renderApp } from '../test/renderApp';
 
-let db: PurrsistDB | undefined;
+let db: MeowmentumDB | undefined;
 
 const TODAY = '2026-12-09';
 /** Local time on the test day. */

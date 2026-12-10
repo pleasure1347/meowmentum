@@ -1,15 +1,15 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PurrsistDB } from './db';
+import { MeowmentumDB } from './db';
 import { loadWallet, walletTables } from './economyRepo';
 import { buyItem, loadShop, OUTFIT_KEY, saveOutfit } from './shopRepo';
 import { createBackup, parseBackup, restoreBackup } from './backup';
 
 const TODAY = '2026-12-10';
-let db: PurrsistDB;
+let db: MeowmentumDB;
 
 beforeEach(async () => {
-  db = new PurrsistDB(`test-${crypto.randomUUID()}`);
+  db = new MeowmentumDB(`test-${crypto.randomUUID()}`);
   await db.open();
 });
 afterEach(async () => {
@@ -88,7 +88,7 @@ describe('shop', () => {
     await grant(300);
     await buyItem(db, 'cat-black', TODAY);
     const backup = parseBackup(JSON.parse(JSON.stringify(await createBackup(db))));
-    const other = new PurrsistDB(`test-${crypto.randomUUID()}`);
+    const other = new MeowmentumDB(`test-${crypto.randomUUID()}`);
     try {
       await restoreBackup(other, backup);
       const shop = await loadShop(other);

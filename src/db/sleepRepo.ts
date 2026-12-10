@@ -21,33 +21,33 @@ import {
 } from '../domain/sleep';
 import type { Habit } from '../domain/types';
 import { completionId } from './completionsRepo';
-import { isAlive, type PurrsistDB } from './db';
+import { isAlive, type MeowmentumDB } from './db';
 
 export const SLEEP_GOAL_KEY = 'sleepGoal';
 
-export async function loadSleepGoal(db: PurrsistDB): Promise<SleepGoal> {
+export async function loadSleepGoal(db: MeowmentumDB): Promise<SleepGoal> {
   return parseSleepGoal((await db.kv.get(SLEEP_GOAL_KEY))?.value);
 }
 
 /** Changing the goal never re-judges past nights (SPEC 实现备注). */
-export async function saveSleepGoal(db: PurrsistDB, goal: SleepGoal, now = Date.now()) {
+export async function saveSleepGoal(db: MeowmentumDB, goal: SleepGoal, now = Date.now()) {
   if (!isTimeStr(goal.bedtime) || !isGoalMinutes(goal.minutes)) throw new DomainError('sleep-goal');
   await db.kv.put({ key: SLEEP_GOAL_KEY, value: { bedtime: goal.bedtime, minutes: goal.minutes }, updatedAt: now });
 }
 
 /** Every 早睡 habit ever made, deleted ones included, oldest first. */
-async function sleepHabits(db: PurrsistDB): Promise<Habit[]> {
+async function sleepHabits(db: MeowmentumDB): Promise<Habit[]> {
   return (await db.habits.toArray()).filter((h) => h.autoCheck === 'sleep').sort((a, b) => a.createdAt - b.createdAt);
 }
 
 /** The 早睡 habit that is being checked automatically: alive and not archived. */
-async function activeSleepHabit(db: PurrsistDB): Promise<Habit | null> {
+async function activeSleepHabit(db: MeowmentumDB): Promise<Habit | null> {
   const target = sleepHabitTarget(await db.habits.toArray());
   return target === 'create' ? null : target;
 }
 
 /** Whether the habit's mark on this night pays fish right now. */
-async function checkEarns(db: PurrsistDB, habitId: string, night: DateStr): Promise<boolean> {
+async function checkEarns(db: MeowmentumDB, habitId: string, night: DateStr): Promise<boolean> {
   const c = await db.completions.get(completionId(habitId, night));
   return c !== undefined && completionEarns({ source: c.source, auto: true, deletedAt: c.deletedAt });
 }
@@ -57,7 +57,7 @@ async function checkEarns(db: PurrsistDB, habitId: string, night: DateStr): Prom
  * follows the sleep record, and older nights still show as backfills
  * (hollow cells), as the user decided.
  */
-async function setSleepHabitNight(db: PurrsistDB, habit: Habit, night: DateStr, early: boolean, today: DateStr, now: number) {
+async function setSleepHabitNight(db: MeowmentumDB, habit: Habit, night: DateStr, early: boolean, today: DateStr, now: number) {
   const id = completionId(habit.id, night);
   const existing = await db.completions.get(id);
   // A tombstone is still a row: keep its createdAt when the night is marked again.
@@ -85,7 +85,7 @@ async function setSleepHabitNight(db: PurrsistDB, habit: Habit, night: DateStr, 
  * Runs on the first sleep record, and from Settings after the user deleted it.
  * Returns the existing one instead when there already is a live (or archived) one.
  */
-export async function createSleepHabit(db: PurrsistDB, name: string, today: DateStr, now = Date.now()): Promise<Habit> {
+export async function createSleepHabit(db: MeowmentumDB, name: string, today: DateStr, now = Date.now()): Promise<Habit> {
   return db.transaction('rw', [db.habits, db.completions, db.sleep, db.kv], async () => {
     const current = (await sleepHabits(db)).find((h) => h.deletedAt === null);
     if (current) return current;
@@ -135,7 +135,7 @@ export interface SaveSleepResult {
  * every save re-judges that night on it.
  */
 export async function saveSleep(
-  db: PurrsistDB,
+  db: MeowmentumDB,
   input: SleepInput,
   today: DateStr,
   habitName: string,
@@ -189,7 +189,7 @@ export async function saveSleep(
 }
 
 /** Soft-delete a night; its +2 and its 早睡 check go with it. */
-export async function deleteSleep(db: PurrsistDB, night: DateStr, today: DateStr, now = Date.now()) {
+export async function deleteSleep(db: MeowmentumDB, night: DateStr, today: DateStr, now = Date.now()) {
   await db.transaction('rw', [db.sleep, db.habits, db.completions], async () => {
     if (!isAlive(await db.sleep.get(night))) return;
     await db.sleep.update(night, { deletedAt: now, updatedAt: now });

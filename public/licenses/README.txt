@@ -1,4 +1,4 @@
-Purrsist — third-party fonts
+Meowmentum — third-party fonts
 
 All fonts below are used unmodified and are licensed under the
 SIL Open Font License, Version 1.1. Full license texts are in this folder.
