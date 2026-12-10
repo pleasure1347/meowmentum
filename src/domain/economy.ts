@@ -74,7 +74,7 @@ export function buyCardBlock(wallet: Wallet): BuyCardBlock | null {
 }
 
 /** Spending and other non-check-in balance changes (purchases, card uses…). */
-export type LedgerKind = 'card-buy' | 'card-use';
+export type LedgerKind = 'card-buy' | 'card-use' | 'shop-buy';
 
 export interface LedgerEntry extends SyncFields {
   id: string;

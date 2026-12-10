@@ -5,6 +5,8 @@
  * Focus props: g = glasses, c = page, l = text line, k = cover, x / y = fish.
  */
 
+import { CAT_SLEEPING } from './sprites';
+
 const mirror = (half: string[]) => half.map((row) => row + [...row].reverse().join(''));
 
 /** Front-facing sitting cat, 20 wide, from its left half; `eyes` = the two eye rows. */
@@ -89,15 +91,45 @@ const BOOK = [
 /** A small dried fish, head left (7×3). */
 const FISH_MINI = ['.xxxx.x', 'xeyyyxx', '.xxxx.x'];
 
-const reading = overlay(overlay(sitting(DOWN, MOUTH), GLASSES, 0, 5), BOOK, 0, 11);
+/** Something a pose holds or wears over the body (book, fish, medal…), drawn above neck accessories. */
+export interface Prop {
+  art: readonly string[];
+  x: number;
+  y: number;
+}
 
-/** Idle frames per pose; the UI cycles them. */
-export const CAT_SIT = [withTail(sitting(OPEN, MOUTH), TAIL_CURL), withTail(sitting(SHUT, MOUTH), TAIL_CURL)];
-export const CAT_HAPPY = [withTail(sitting(HAPPY_EYES, SMILE), TAIL_CURL), withTail(sitting(HAPPY_EYES, SMILE), TAIL_FLAT)];
+/**
+ * A pose: idle body frames, the props drawn over them, the row where the neck
+ * starts (for collars and scarves), and whether it already wears glasses.
+ */
+export interface Pose {
+  frames: readonly (readonly string[])[];
+  props: readonly Prop[];
+  neckY: number;
+  ownGlasses?: boolean;
+}
+
+export const withProps = (rows: readonly string[], props: readonly Prop[]): string[] =>
+  props.reduce((acc, p) => overlay(acc, [...p.art], p.x, p.y), [...rows]);
+
+const SIT_POSE: Pose = { frames: [withTail(sitting(OPEN, MOUTH), TAIL_CURL), withTail(sitting(SHUT, MOUTH), TAIL_CURL)], props: [], neckY: 10 };
+const HAPPY_POSE: Pose = {
+  frames: [withTail(sitting(HAPPY_EYES, SMILE), TAIL_CURL), withTail(sitting(HAPPY_EYES, SMILE), TAIL_FLAT)],
+  props: [],
+  neckY: 10,
+};
 /** Focusing: glasses on, nose in a book; the tail sways now and then. */
-export const CAT_READ = [withTail(reading, TAIL_CURL), withTail(reading, TAIL_FLAT)];
+const READ_POSE: Pose = {
+  frames: [withTail(sitting(DOWN, MOUTH), TAIL_CURL), withTail(sitting(DOWN, MOUTH), TAIL_FLAT)],
+  props: [
+    { art: GLASSES, x: 0, y: 5 },
+    { art: BOOK, x: 0, y: 11 },
+  ],
+  neckY: 10,
+  ownGlasses: true,
+};
 /** A pomodoro done: the cat brings a fish in its mouth. */
-export const CAT_FISH = [withTail(overlay(sitting(HAPPY_EYES, MOUTH), FISH_MINI, 7, 10), TAIL_CURL)];
+const FISH_POSE: Pose = { frames: [withTail(sitting(HAPPY_EYES, MOUTH), TAIL_CURL)], props: [{ art: FISH_MINI, x: 7, y: 10 }], neckY: 10 };
 
 /**
  * A gold medal held up in both paws (rows 9–15): ribbon from the neck, the
@@ -113,7 +145,30 @@ const MEDAL_HELD = [
   '.oo.ummddu.oo.',
 ];
 
-const proud = overlay(sitting(HAPPY_EYES, SMILE), MEDAL_HELD, 3, 9);
-
 /** A milestone reached: the cat shows off its medal (SPEC §7). */
-export const CAT_BADGE = [withTail(proud, TAIL_CURL), withTail(proud, TAIL_FLAT)];
+const BADGE_POSE: Pose = {
+  frames: [withTail(sitting(HAPPY_EYES, SMILE), TAIL_CURL), withTail(sitting(HAPPY_EYES, SMILE), TAIL_FLAT)],
+  props: [{ art: MEDAL_HELD, x: 3, y: 9 }],
+  neckY: 10,
+};
+
+/** Asleep: the loaf (20×16, no tail); its chin sits a row higher than the sitting cat's. */
+const SLEEP_POSE: Pose = { frames: [CAT_SLEEPING], props: [], neckY: 9 };
+
+export type PoseName = 'sit' | 'happy' | 'read' | 'fish' | 'badge' | 'sleep';
+export const POSES: Record<PoseName, Pose> = {
+  sit: SIT_POSE,
+  happy: HAPPY_POSE,
+  read: READ_POSE,
+  fish: FISH_POSE,
+  badge: BADGE_POSE,
+  sleep: SLEEP_POSE,
+};
+
+/** The orange cat with its props, frame by frame. */
+const plain = (pose: Pose) => pose.frames.map((f) => withProps(f, pose.props));
+export const CAT_SIT = plain(SIT_POSE);
+export const CAT_HAPPY = plain(HAPPY_POSE);
+export const CAT_READ = plain(READ_POSE);
+export const CAT_FISH = plain(FISH_POSE);
+export const CAT_BADGE = plain(BADGE_POSE);

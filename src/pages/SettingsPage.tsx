@@ -25,7 +25,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
 import { useDb, useFocusSettings, useHabits, useSleepGoal, useSleepRecords } from '../db/DbContext';
 import { BackupError, backupFileName, createBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup';
-import { saveFocusSettings } from '../db/focusRepo';
+import { updateFocusSettings } from '../db/focusRepo';
 import { deleteHabit, restoreHabit } from '../db/habitsRepo';
 import { createSleepHabit, saveSleepGoal } from '../db/sleepRepo';
 import type { FocusSettings } from '../domain/focus';
@@ -287,11 +287,6 @@ function FocusSection() {
   const { t } = useI18n();
   const reportError = useReportError();
   const ids = { help: useId(), ambient: useId(), ambientHelp: useId() };
-  // Two quick changes in a row must not overwrite each other before the stored value catches up.
-  const pending = useRef<FocusSettings | null>(null);
-  useEffect(() => {
-    pending.current = null;
-  }, [settings]);
   const loaded = settings !== undefined;
 
   // The focus page's "change" link lands here (/settings#focus).
@@ -299,12 +294,9 @@ function FocusSection() {
     if (loaded && hash === '#focus') document.getElementById('focus')?.scrollIntoView?.({ block: 'start' });
   }, [loaded, hash]);
 
+  // Only the change is sent: it merges with the stored value, so quick changes never overwrite each other.
   const save = (patch: Partial<FocusSettings>) => {
-    const base = pending.current ?? settings;
-    if (!base) return;
-    const next = { ...base, ...patch };
-    pending.current = next;
-    saveFocusSettings(db, next).catch(reportError);
+    updateFocusSettings(db, patch).catch(reportError);
   };
 
   return (

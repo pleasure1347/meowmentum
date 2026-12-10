@@ -128,7 +128,8 @@ describe('milestone celebration', () => {
       await app.router.navigate('/cat');
     });
     await habitWithStreak(app.db, 'Reading', 7);
-    const card = await screen.findByRole('dialog', { name: '达成里程碑！' });
+    // The cat page draws every shop preview, which takes happy-dom a while.
+    const card = await screen.findByRole('dialog', { name: '达成里程碑！' }, { timeout: 5000 });
     await user.click(within(card).getByRole('link', { name: '去成就墙' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(app.router.state.location.pathname).toBe('/cat');
@@ -214,5 +215,91 @@ describe('Cat page', () => {
     expect(within(focus).getByText('累计专注 0 小时')).toBeTruthy();
     expect(within(focus).getByText('下一枚 10 小时 · 还差 10 小时')).toBeTruthy();
     expect(app.router.state.location.pathname).toBe('/cat');
+  });
+});
+
+describe('shop', () => {
+  /** A pocket of fish and clovers, without milestones in the way. */
+  async function pocket(target: PurrsistDB, fish: number, clovers = 0) {
+    await target.ledger.put({
+      id: crypto.randomUUID(),
+      kind: 'card-buy',
+      fish,
+      clovers,
+      cards: 0,
+      date: today(),
+      ref: null,
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    });
+  }
+
+  it('buys a cat after a confirmation, then switches back and forth', async () => {
+    const user = userEvent.setup();
+    const seeded = testDb();
+    db = seeded;
+    await pocket(seeded, 350);
+    renderApp('/cat', seeded);
+
+    const cats = await screen.findByRole('region', { name: '猫咪' }, { timeout: 5000 });
+    expect(within(cats).getByText('当前伙伴')).toBeTruthy();
+    expect((within(cats).getByRole('button', { name: '买奶牛猫，500 小鱼干' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(cats).getByText('还差 150')).toBeTruthy();
+
+    await user.click(within(cats).getByRole('button', { name: '买黑猫，300 小鱼干' }));
+    const dialog = await screen.findByRole('dialog', { name: '买下黑猫？' });
+    expect(within(dialog).getByText('花 300 小鱼干，买完马上换上。买了就归你，不能退。')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: '买下' }));
+
+    expect(await screen.findByText('黑猫是你的了！')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '黑猫', level: 2 })).toBeTruthy();
+    expect(await within(screen.getByRole('group', { name: '我的口袋' })).findByText('50')).toBeTruthy();
+
+    await user.click(within(cats).getByRole('button', { name: '换成它' }));
+    expect(await screen.findByRole('heading', { name: '橘猫', level: 2 })).toBeTruthy();
+  });
+
+  it('wears and takes off accessories, one per slot', async () => {
+    const user = userEvent.setup();
+    const seeded = testDb();
+    db = seeded;
+    await pocket(seeded, 240, 3);
+    renderApp('/cat', seeded);
+
+    const accessories = await screen.findByRole('region', { name: '配件' }, { timeout: 5000 });
+    for (const name of ['蝴蝶结，40 小鱼干', '皇冠，200 小鱼干']) {
+      await user.click(within(accessories).getByRole('button', { name: `买${name}` }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '买下' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    // The crown replaced the bow on the head.
+    await waitFor(() => expect(within(accessories).queryAllByRole('button', { name: '戴上' })).toHaveLength(1));
+    expect(within(accessories).getAllByRole('button', { name: '摘下' })).toHaveLength(1);
+
+    const limited = screen.getByRole('region', { name: '四叶草限定' });
+    await user.click(within(limited).getByRole('button', { name: '买四叶草发卡，3 四叶草' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '买下' }));
+    await waitFor(() => expect(within(accessories).queryAllByRole('button', { name: '戴上' })).toHaveLength(2));
+    expect(within(limited).getByRole('button', { name: '摘下' })).toBeTruthy();
+
+    await user.click(within(limited).getByRole('button', { name: '摘下' }));
+    await waitFor(() => expect(within(limited).getByRole('button', { name: '戴上' })).toBeTruthy());
+  });
+
+  it('names the cat, and an empty name goes back to the breed', async () => {
+    const user = userEvent.setup();
+    const seeded = testDb();
+    db = seeded;
+    renderApp('/cat', seeded);
+
+    await user.click(await screen.findByRole('button', { name: '改名字' }, { timeout: 5000 }));
+    await user.type(screen.getByRole('textbox', { name: '小猫的名字' }), '  年糕  {Enter}');
+    expect(await screen.findByRole('heading', { name: '年糕', level: 2 })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: '改名字' }));
+    await user.clear(screen.getByRole('textbox', { name: '小猫的名字' }));
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('heading', { name: '橘猫', level: 2 })).toBeTruthy();
   });
 });

@@ -6,7 +6,7 @@ import { DEFAULT_FOCUS_SETTINGS, type FocusSession } from '../domain/focus';
 import { completionId } from './completionsRepo';
 import { PurrsistDB } from './db';
 import { loadWallet } from './economyRepo';
-import { loadFocusSettings, recordFocusSession, saveFocusSettings, syncFocusHabits } from './focusRepo';
+import { loadFocusSettings, recordFocusSession, saveFocusSettings, syncFocusHabits, updateFocusSettings } from './focusRepo';
 import { archiveHabit, createHabit, updateHabit, type HabitInput } from './habitsRepo';
 
 const TODAY = '2026-12-09';
@@ -165,5 +165,17 @@ describe('upgrading a phase 4 database', () => {
     expect(await upgraded.habits.toArray()).toEqual([expect.objectContaining({ id: 'h1', autoCheck: null, focusGoal: null, updatedAt: 1 })]);
     expect(await upgraded.focusSessions.count()).toBe(0);
     await upgraded.delete();
+  });
+});
+
+describe('updateFocusSettings', () => {
+  it('merges quick changes with the stored value instead of overwriting them', async () => {
+    const fresh = new PurrsistDB(`test-${crypto.randomUUID()}`);
+    try {
+      await Promise.all([updateFocusSettings(fresh, { focusMinutes: 30 }), updateFocusSettings(fresh, { longBreakEvery: 3 })]);
+      expect(await loadFocusSettings(fresh)).toMatchObject({ focusMinutes: 30, longBreakEvery: 3 });
+    } finally {
+      await fresh.delete();
+    }
   });
 });
