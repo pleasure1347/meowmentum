@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { useI18n, type MessageKey } from '../i18n';
 import { formatClock, remainingMs } from '../domain/focus';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
+import { AutoBackupRunner } from './backup/AutoBackupRunner';
+import { ReminderWatcher } from './reminders/ReminderWatcher';
 import { MilestoneCelebration } from './celebrate/MilestoneCelebration';
 import { useFocus, useFocusNow } from './focus/FocusProvider';
 import { Clover } from './pixel/Clover';
@@ -160,6 +162,8 @@ export function Layout() {
       </nav>
 
       <MilestoneCelebration />
+      <ReminderWatcher />
+      <AutoBackupRunner />
       {/* A new page starts at its top (Back returns to where you were), not at the last page's scroll. */}
       <ScrollRestoration />
     </div>

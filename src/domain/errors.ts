@@ -21,7 +21,8 @@ export type DomainErrorCode =
   | 'sleep-note-too-long'
   | 'sleep-goal'
   | 'focus-settings'
-  | 'focus-goal';
+  | 'focus-goal'
+  | 'reminder-time';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {

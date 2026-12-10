@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
 import { FocusGoalProgress } from '../focus/FocusGoalProgress';
 import { DayChecks } from './DayChecks';
+import { HabitName } from './HabitName';
 
 interface HabitRowProps {
   habit: Habit;
@@ -34,7 +35,7 @@ export function HabitRow({ habit, days, summary, today, onToggle, dragHandle }: 
         aria-label={t('habit.openDetail', { name: habit.name })}
         className="min-w-0 flex-1 rounded-lg py-0.5 pl-1"
       >
-        <p className={`truncate font-medium transition-colors ${doneToday ? 'text-ink-2' : 'text-ink'}`}>{habit.name}</p>
+        <p className={`truncate font-medium transition-colors ${doneToday ? 'text-ink-2' : 'text-ink'}`}><HabitName habit={habit} /></p>
         <p className="truncate text-[13px] text-ink-3">
           {habit.autoCheck === 'focus' && habit.focusGoal !== null ? <FocusGoalProgress goal={habit.focusGoal} /> : null}
           {t('habit.streakMeta', { current: summary.current, best: summary.best })}

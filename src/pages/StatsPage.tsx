@@ -10,6 +10,7 @@ import { rateValue, statsOverview } from '../domain/stats';
 import { useI18n } from '../i18n';
 import type { DateStr } from '../lib/dates';
 import { useToday } from '../lib/today';
+import { useHabitLabel } from '../lib/privacy';
 
 /** SPEC §9: the headline numbers, then every active habit with its streaks, recent rates and a year of heatmap. */
 export function StatsPage() {
@@ -19,6 +20,7 @@ export function StatsPage() {
   const index = useDoneIndex(completions);
   const today = useToday();
   const { t, fmt } = useI18n();
+  const habitLabel = useHabitLabel();
 
   const doneByHabit = useMemo(() => {
     const map = new Map<string, Set<DateStr>>();
@@ -73,7 +75,7 @@ export function StatsPage() {
               label={t('stats.topStreak')}
               value={overview.topStreak?.days ?? 0}
               unit={dayUnit}
-              hint={top ? t('stats.topStreakHint', { name: top.name }) : undefined}
+              hint={top ? t('stats.topStreakHint', { name: habitLabel(top) }) : undefined}
             />
             <StatTile
               label={t('stats.checkIn')}

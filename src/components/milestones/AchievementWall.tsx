@@ -8,6 +8,7 @@ import type { Habit } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
 import { CHECKIN_RIBBON, FOCUS_RIBBON, habitRibbon, Medal, type Ribbon } from './Medal';
+import { HabitName } from '../habit/HabitName';
 
 /** Hours with at most one decimal; a gap still to go rounds up, so it never reads 0 before it's done. */
 const hoursText = (hours: number, up = false) => String((up ? Math.ceil(hours * 10) : Math.round(hours * 10)) / 10);
@@ -73,7 +74,7 @@ export function AchievementWall({ milestones, habits, doneByHabit, checkInDays, 
                         to={`/habit/${habit.id}`}
                         className="min-w-0 truncate rounded-md text-[14px] font-medium text-ink decoration-line-strong underline-offset-4 hover:underline"
                       >
-                        {habit.name}
+                        <HabitName habit={habit} />
                       </Link>
                       <span className="ml-auto shrink-0 text-[12px] text-ink-3">
                         {archived ? t('detail.archivedTag') : t('wall.current', { n: run })}

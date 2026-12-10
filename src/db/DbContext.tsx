@@ -4,11 +4,13 @@ import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
 import type { FocusSession, FocusSettings } from '../domain/focus';
 import type { Milestone } from '../domain/milestones';
+import type { ReminderSettings } from '../domain/reminders';
 import { sleepHabitTarget, type SleepGoal, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/types';
 import { loadWallet, walletTables } from './economyRepo';
 import { loadFocusSettings, pomodoroCount } from './focusRepo';
 import { loadMilestones, milestoneTables } from './milestonesRepo';
+import { loadReminderSettings } from './remindersRepo';
 import { loadShop, type ShopState } from './shopRepo';
 import { loadSleepGoal } from './sleepRepo';
 import type { PurrsistDB } from './db';
@@ -120,6 +122,11 @@ export function useSleepHabitChecked(): boolean | undefined {
 }
 
 /** Every milestone reached so far, oldest first (SPEC §9). `undefined` while loading. */
+export function useReminderSettings(): ReminderSettings | undefined {
+  const db = useDb();
+  return useLiveQuery(() => loadReminderSettings(db), [db]);
+}
+
 /** What is owned from the shop and what the companion wears (SPEC §4 商店). */
 export function useShop(): ShopState | undefined {
   const db = useDb();

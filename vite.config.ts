@@ -71,5 +71,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+    // Whole-page UI tests can take a few seconds each when every file runs at once.
+    testTimeout: 20_000,
   },
 });

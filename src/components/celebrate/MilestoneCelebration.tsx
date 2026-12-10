@@ -14,6 +14,7 @@ import { CatCompanion } from '../pixel/CatCompanion';
 import { Fish } from '../pixel/Fish';
 import { Button } from '../ui/Button';
 import { startConfetti } from './confetti';
+import { useHabitLabel } from '../../lib/privacy';
 
 /**
  * Celebrates milestones as they are reached (SPEC §9). New ones are claimed
@@ -98,6 +99,7 @@ export function MilestoneCelebration() {
 
 function CelebrationCard({ milestones, habits, onClose }: { milestones: Milestone[]; habits: Habit[]; onClose: () => void }) {
   const { t } = useI18n();
+  const habitLabel = useHabitLabel();
   const onWall = useLocation().pathname === '/cat';
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -169,7 +171,10 @@ function CelebrationCard({ milestones, habits, onClose }: { milestones: Mileston
             <li key={m.id} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2">
               <Medal ribbon={ribbonFor(m, (id) => habitById.get(id)?.color)} earned scale={2} />
               <span className="min-w-0 flex-1 text-[14px] font-medium text-ink">
-                {milestoneTitle(t, m, (id) => habitById.get(id)?.name ?? '')}
+                {milestoneTitle(t, m, (id) => {
+                  const habit = habitById.get(id);
+                  return habit ? habitLabel(habit) : '';
+                })}
               </span>
               <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-ink-2">
                 +{m.fish}

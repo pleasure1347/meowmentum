@@ -368,3 +368,51 @@ dialog.modal.celebrate {
     animation: none;
   }
 }
+
+/*
+ * Private names (SPEC §11): •••• until hovered, or until it (or the link /
+ * button around it) has keyboard focus. The real name stays readable to
+ * screen readers while it is visually hidden.
+ */
+.private-name .private-real {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.private-name .private-mask {
+  letter-spacing: 0.08em;
+}
+.private-name:hover .private-real,
+:focus-visible > .private-name .private-real,
+:focus-visible .private-name .private-real,
+.private-name:focus-within .private-real {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+.private-name:hover .private-mask,
+:focus-visible > .private-name .private-mask,
+:focus-visible .private-name .private-mask,
+.private-name:focus-within .private-mask {
+  display: none;
+}
+/* Hovering the whole row or link a name sits in reveals it too. */
+a:hover .private-name .private-real,
+button:hover .private-name .private-real,
+[role='button']:hover .private-name .private-real {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+a:hover .private-name .private-mask,
+button:hover .private-name .private-mask,
+[role='button']:hover .private-name .private-mask {
+  display: none;
+}
