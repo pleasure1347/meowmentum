@@ -10,6 +10,7 @@ import type { DateStr } from '../../lib/dates';
 import { ChartCard } from '../charts/ChartCard';
 import { Heatmap, heatTable } from './Heatmap';
 import { RECENT_DAYS } from './RateMeters';
+import { HabitName } from '../habit/HabitName';
 
 interface HabitStatsCardProps {
   habit: Habit;
@@ -40,7 +41,7 @@ export function HabitStatsCard({ habit, days, today }: HabitStatsCardProps) {
       heading={
         <Link to={`/habit/${habit.id}`} className="group inline-flex max-w-full items-center gap-2 rounded-md">
           <span aria-hidden className="size-3 shrink-0 rounded-[3px] bg-[var(--hc)]" />
-          <span className="truncate decoration-line-strong underline-offset-4 group-hover:underline">{habit.name}</span>
+          <HabitName habit={habit} className="truncate decoration-line-strong underline-offset-4 group-hover:underline" />
           <ChevronRight aria-hidden size={16} className="-ml-1 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-ink" />
         </Link>
       }

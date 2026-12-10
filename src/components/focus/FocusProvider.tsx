@@ -28,6 +28,7 @@ import { notify } from '../../lib/notify';
 import { useToday } from '../../lib/today';
 import { useReportError } from '../habit/useReportError';
 import { useToast } from '../ui/Toast';
+import { habitLabelNow } from '../../lib/privacy';
 
 /** The running timer lives on this device only (localStorage), so every tab sees it. */
 export const FOCUS_TIMER_KEY = 'purrsist.focusTimer';
@@ -119,7 +120,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           sound = 'focusDone';
           setCelebrating(true);
           toast({ message: t('focus.doneToast', { fish: FOCUS_FISH }) });
-          for (const habit of result.habitsChecked) toast({ message: t('focus.goalReached', { name: habit.name }) });
+          for (const habit of result.habitsChecked) toast({ message: t('focus.goalReached', { name: habitLabelNow(habit) }) });
           const long = event.next === 'long-break';
           last = {
             title: t('focus.doneTitle'),

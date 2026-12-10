@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
 import { FocusGoalProgress } from '../focus/FocusGoalProgress';
 import { DayChecks } from './DayChecks';
+import { HabitName } from './HabitName';
 
 interface PinnedHabitCardProps {
   habit: Habit;
@@ -47,7 +48,7 @@ export function PinnedHabitCard({ habit, days, summary, today, onToggle }: Pinne
           </p>
           <Link to={`/habit/${habit.id}`} className="mt-4 flex min-w-0 items-center gap-2 rounded-md font-medium text-ink">
             <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
-            <span className="truncate">{habit.name}</span>
+            <HabitName habit={habit} className="truncate" />
           </Link>
           <p className="mt-0.5 text-[13px] text-ink-3">
             {habit.autoCheck === 'focus' && habit.focusGoal !== null ? <FocusGoalProgress goal={habit.focusGoal} /> : null}

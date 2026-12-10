@@ -44,6 +44,10 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
     focusCount: useId(),
     pin: useId(),
     pinHelp: useId(),
+    priv: useId(),
+    privHelp: useId(),
+    reminder: useId(),
+    reminderHelp: useId(),
   };
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -54,6 +58,8 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
     nextDayConfirm: habit?.nextDayConfirm ?? false,
     pinned: habit ? habit.pinnedAt !== null : false,
     focusGoal: habit?.focusGoal ?? null,
+    private: habit?.private ?? false,
+    reminder: habit?.reminder ?? null,
   }));
   // Turning the goal off and on again brings back the number picked before.
   const lastGoal = useRef(habit?.focusGoal ?? DEFAULT_GOAL);
@@ -66,14 +72,16 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
     e.preventDefault();
     setBusy(true);
     setErrors({});
+    // A next-day habit is never reminded about, so it keeps no reminder time.
+    const input = form.nextDayConfirm ? { ...form, reminder: null } : form;
     try {
       if (habit) {
-        await updateHabit(db, habit.id, form, today);
+        await updateHabit(db, habit.id, input, today);
         onSaved?.(null);
       } else {
         // Keep the write outside `onSaved?.(...)`: an optional call skips
         // evaluating its arguments when the callback is absent.
-        const created = await createHabit(db, form, today);
+        const created = await createHabit(db, input, today);
         onSaved?.(created);
       }
       onClose();
@@ -247,6 +255,48 @@ export function HabitFormModal({ habit, defaultColor, onClose, onSaved }: HabitF
             </div>
             <Switch checked={form.pinned} onChange={(v) => set('pinned', v)} labelledBy={ids.pin} describedBy={ids.pinHelp} />
           </div>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id={ids.priv} className="text-sm font-medium text-ink">
+                {t('form.private')}
+              </p>
+              <p id={ids.privHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                {t('form.privateHelp')}
+              </p>
+            </div>
+            <Switch
+              checked={form.private ?? false}
+              onChange={(v) => set('private', v)}
+              labelledBy={ids.priv}
+              describedBy={ids.privHelp}
+            />
+          </div>
+          {/* Next-day habits and 早睡 are never reminded about (SPEC 实现备注), so they get no time. */}
+          {!form.nextDayConfirm && habit?.autoCheck !== 'sleep' ? (
+            <div>
+              <label htmlFor={ids.reminder} className="text-sm font-medium text-ink">
+                {t('form.reminder')}
+              </label>
+              <p id={ids.reminderHelp} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+                {t('form.reminderHelp')}
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  id={ids.reminder}
+                  type="time"
+                  value={form.reminder ?? ''}
+                  aria-describedby={ids.reminderHelp}
+                  onChange={(e) => set('reminder', e.target.value === '' ? null : e.target.value)}
+                  className="h-10 w-36 rounded-xl border border-line bg-surface-2 px-3.5 text-[15px] tabular-nums text-ink outline-none transition focus:border-accent"
+                />
+                {form.reminder ? (
+                  <Button variant="ghost" size="sm" onClick={() => set('reminder', null)}>
+                    {t('form.reminderClear')}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex justify-end gap-2 pt-1">

@@ -46,3 +46,38 @@ describe('Settings · sleep', () => {
     expect((await app.db.completions.get(`${rebuilt[0]!.id}:${night.night}`))?.deletedAt).toBeNull();
   });
 });
+
+describe('Settings · language', () => {
+  afterEach(() => localStorage.removeItem('purrsist.locale'));
+
+  it('switches the whole app to English and back, and remembers it', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/settings');
+    db = app.db;
+
+    await user.click(await screen.findByRole('button', { name: 'English' }));
+    expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Today' }).length).toBeGreaterThan(0);
+    expect(document.documentElement.lang).toBe('en-US');
+    expect(localStorage.getItem('purrsist.locale')).toBe('en');
+
+    await user.click(screen.getByRole('button', { name: '中文' }));
+    expect(await screen.findByRole('heading', { name: '设置', level: 1 })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('zh-CN');
+  });
+});
+
+describe('Settings · backup and startup', () => {
+  it('explains where automatic backup works, and how to open at startup', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/settings');
+    db = app.db;
+
+    // happy-dom has no folder picker, like Safari or Firefox.
+    expect(await screen.findByText(/这个浏览器不能自动写入文件夹/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '选择文件夹' })).toBeNull();
+
+    await user.click(screen.getByText('开机自动打开'));
+    expect(screen.getByText(/shell:startup/)).toBeTruthy();
+  });
+});

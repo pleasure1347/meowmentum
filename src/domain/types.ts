@@ -29,6 +29,10 @@ export interface Habit extends SyncFields {
   autoCheck: 'sleep' | 'focus' | null;
   /** Pomodoros a day that check a `focus` habit; null otherwise. */
   focusGoal: number | null;
+  /** Name shown as •••• (hover to reveal), whatever the global private switch says (SPEC §11). */
+  private: boolean;
+  /** Its own reminder time, `HH:MM` local; null = only the daily one (SPEC §12). */
+  reminder: string | null;
 }
 
 /**

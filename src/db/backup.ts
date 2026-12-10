@@ -12,7 +12,7 @@ export const BACKUP_APP = 'purrsist';
  * and `habit.autoCheck`; v4 (phase 5) adds focus sessions and
  * `habit.focusGoal`. Older files import with those empty / null.
  */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -83,6 +83,8 @@ function isHabit(r: unknown): r is Habit {
     (r.autoCheck === undefined || r.autoCheck === null || r.autoCheck === 'sleep' || r.autoCheck === 'focus') &&
     // A pomodoro-goal habit needs its goal; every other habit has none.
     (r.autoCheck === 'focus' ? isFocusGoal(r.focusGoal) : r.focusGoal === undefined || r.focusGoal === null) &&
+    (r.private === undefined || typeof r.private === 'boolean') &&
+    (r.reminder === undefined || r.reminder === null || isTimeStr(r.reminder)) &&
     isSync(r)
   );
 }
@@ -191,8 +193,14 @@ export function parseBackup(raw: unknown): BackupFile {
   ) {
     throw new BackupError('invalid');
   }
-  // Habits from before v3 have no autoCheck field (before v4, no focusGoal): ordinary habits.
-  const normalized = habits.map((h) => ({ ...h, autoCheck: h.autoCheck ?? null, focusGoal: h.focusGoal ?? null }));
+  // Habits from before v3 have no autoCheck field (before v4, no focusGoal; before v5, no private / reminder).
+  const normalized = habits.map((h) => ({
+    ...h,
+    autoCheck: h.autoCheck ?? null,
+    focusGoal: h.focusGoal ?? null,
+    private: h.private ?? false,
+    reminder: h.reminder ?? null,
+  }));
   return {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,

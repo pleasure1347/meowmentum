@@ -8,6 +8,7 @@ import {
   CircleDashed,
   Download,
   FileAudio,
+  FolderOpen,
   MonitorDown,
   Moon,
   ShieldCheck,
@@ -23,7 +24,18 @@ import { Switch } from '../components/ui/Switch';
 import { Button, IconButton } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/Toast';
-import { useDb, useFocusSettings, useHabits, useSleepGoal, useSleepRecords } from '../db/DbContext';
+import { useDb, useFocusSettings, useHabits, useReminderSettings, useSleepGoal, useSleepRecords } from '../db/DbContext';
+import { updateReminderSettings } from '../db/remindersRepo';
+import {
+  autoBackupSupported,
+  folderPermission,
+  loadAutoBackup,
+  runAutoBackup,
+  saveAutoBackup,
+  type AutoBackupState,
+  type BackupFolder,
+} from '../db/autoBackup';
+import type { ReminderSettings } from '../domain/reminders';
 import { BackupError, backupFileName, createBackup, parseBackup, restoreBackup, type BackupFile } from '../db/backup';
 import { updateFocusSettings } from '../db/focusRepo';
 import { deleteHabit, restoreHabit } from '../db/habitsRepo';
@@ -32,11 +44,13 @@ import type { FocusSettings } from '../domain/focus';
 import { habitColorVar } from '../domain/habitColors';
 import { GOAL_MINUTES_MAX, GOAL_MINUTES_MIN, isTimeStr, type SleepGoal } from '../domain/sleep';
 import type { Habit } from '../domain/types';
-import { useI18n, type MessageKey } from '../i18n';
+import { useI18n, type Locale, type MessageKey } from '../i18n';
 import { notifyState, requestNotify, type NotifyState } from '../lib/notify';
 import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
-import { useTheme, type Theme } from '../lib/theme';
+import { useTheme } from '../lib/theme';
 import { useToday } from '../lib/today';
+import { setPrivateMode, useHabitLabel, usePrivateMode } from '../lib/privacy';
+import { HabitName } from '../components/habit/HabitName';
 
 const LAST_EXPORT_KEY = 'purrsist.lastExportAt';
 
@@ -59,6 +73,8 @@ export function SettingsPage() {
       <h1 className="pixel pixel-36 mb-8 text-ink">{t('settings.title')}</h1>
       <div className="flex flex-col gap-8">
         <AppearanceSection />
+        <PrivacySection />
+        <ReminderSection />
         <SoundSection />
         <FocusSection />
         <SleepSection />
@@ -81,33 +97,144 @@ function Section({ id, title, children }: { id?: string; title: string; children
 }
 
 function AppearanceSection() {
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [theme, setTheme] = useTheme();
-  const options: { value: Theme; label: string; icon: ReactNode }[] = [
-    { value: 'dark', label: t('settings.themeDark'), icon: <Moon size={16} /> },
-    { value: 'light', label: t('settings.themeLight'), icon: <Sun size={16} /> },
-  ];
   return (
     <Section title={t('settings.appearance')}>
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-sm font-medium text-ink">{t('settings.theme')}</span>
-        <div role="group" aria-label={t('settings.theme')} className="flex rounded-xl border border-line bg-surface-2 p-1">
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              aria-pressed={theme === o.value}
-              onClick={() => setTheme(o.value)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
-                theme === o.value ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              {o.icon}
-              {o.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-col gap-4">
+        <SegmentedRow
+          label={t('settings.theme')}
+          value={theme}
+          onChange={setTheme}
+          options={[
+            { value: 'dark', label: t('settings.themeDark'), icon: <Moon size={16} /> },
+            { value: 'light', label: t('settings.themeLight'), icon: <Sun size={16} /> },
+          ]}
+        />
+        {/* Each language is named in itself, so it can be found from either one. */}
+        <SegmentedRow<Locale>
+          label={t('settings.language')}
+          value={locale}
+          onChange={setLocale}
+          options={[
+            { value: 'zh', label: '中文', lang: 'zh-CN' },
+            { value: 'en', label: 'English', lang: 'en' },
+          ]}
+        />
       </div>
+    </Section>
+  );
+}
+
+interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: ReactNode;
+  lang?: string;
+}
+
+function SegmentedRow<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: SegmentOption<T>[];
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      <div role="group" aria-label={label} className="flex rounded-xl border border-line bg-surface-2 p-1">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            lang={o.lang}
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+              value === o.value ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
+            }`}
+          >
+            {o.icon}
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Private mode (SPEC §11): this device hides every habit name until hovered. */
+function PrivacySection() {
+  const { t } = useI18n();
+  const on = usePrivateMode();
+  const ids = { label: useId(), help: useId() };
+  return (
+    <Section title={t('settings.privacy')}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p id={ids.label} className="text-sm font-medium text-ink">
+            {t('settings.privateMode')}
+          </p>
+          <p id={ids.help} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+            {t('settings.privateModeHelp')}
+          </p>
+        </div>
+        <Switch checked={on} onChange={setPrivateMode} labelledBy={ids.label} describedBy={ids.help} />
+      </div>
+    </Section>
+  );
+}
+
+/** The daily reminder (SPEC §12): on / off and its time. */
+function ReminderSection() {
+  const db = useDb();
+  const settings = useReminderSettings();
+  const reportError = useReportError();
+  const { t } = useI18n();
+  const ids = { on: useId(), help: useId(), time: useId() };
+  // A local copy: the time field follows typing at once and the database catches up.
+  const [time, setTime] = useState<string | null>(null);
+  if (!settings) return null;
+  const shownTime = time ?? settings.time;
+  const save = (patch: Partial<ReminderSettings>) => updateReminderSettings(db, patch).catch(reportError);
+
+  return (
+    <Section title={t('settings.reminders')}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p id={ids.on} className="text-sm font-medium text-ink">
+            {t('settings.reminderOn')}
+          </p>
+          <p id={ids.help} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+            {t('settings.reminderHelp')}
+          </p>
+        </div>
+        <Switch checked={settings.enabled} onChange={(enabled) => void save({ enabled })} labelledBy={ids.on} describedBy={ids.help} />
+      </div>
+      {settings.enabled ? (
+        <div className="mt-4 max-w-[12rem]">
+          <label htmlFor={ids.time} className="text-sm font-medium text-ink">
+            {t('settings.reminderTime')}
+          </label>
+          <input
+            id={ids.time}
+            type="time"
+            value={shownTime}
+            onChange={(e) => {
+              const value = e.target.value;
+              setTime(value);
+              if (isTimeStr(value)) void save({ time: value });
+            }}
+            onBlur={() => setTime(null)}
+            className={`mt-2 ${FIELD} tabular-nums`}
+          />
+        </div>
+      ) : null}
     </Section>
   );
 }
@@ -518,12 +645,13 @@ function SleepHabitStatus({ habits, hasRecords }: { habits: Habit[]; hasRecords:
   const toast = useToast();
   const reportError = useReportError();
   const { t } = useI18n();
+  const habitLabel = useHabitLabel();
   const habit = habits.find((h) => h.autoCheck === 'sleep');
 
   const rebuild = async () => {
     try {
       const created = await createSleepHabit(db, t('sleep.habitName'), today);
-      toast({ message: t('sleepSettings.rebuilt', { name: created.name }) });
+      toast({ message: t('sleepSettings.rebuilt', { name: habitLabel(created) }) });
     } catch (error) {
       reportError(error);
     }
@@ -533,7 +661,7 @@ function SleepHabitStatus({ habits, hasRecords }: { habits: Habit[]; hasRecords:
   if (habit) {
     status = (
       <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
-        {t(habit.archivedAt === null ? 'sleepSettings.habitOn' : 'sleepSettings.habitArchived', { name: habit.name })}
+        {t(habit.archivedAt === null ? 'sleepSettings.habitOn' : 'sleepSettings.habitArchived', { name: habitLabel(habit) })}
       </p>
     );
   } else if (hasRecords) {
@@ -586,6 +714,25 @@ function AppSection() {
         <OfflineIcon size={16} className={`mt-0.5 shrink-0 ${offlineReady ? 'text-clover' : 'text-ink-3'}`} />
         {t(offlineReady ? 'settings.offlineReady' : 'settings.offlineNotReady')}
       </p>
+      {/* Browsers don't let a web app register itself to start at login, so these are steps to follow (SPEC §11). */}
+      <details className="group mt-4 rounded-xl border border-line px-3.5 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-ink">
+          {t('autostart.title')}
+          <ChevronDown size={16} aria-hidden className="shrink-0 text-ink-3 transition group-open:rotate-180" />
+        </summary>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-3">{t('autostart.intro')}</p>
+        <p className="mt-3 text-[13px] font-medium text-ink-2">{t('autostart.edgeTitle')}</p>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-ink-2">
+          <li>{t('autostart.edge1')}</li>
+          <li>{t('autostart.edge2')}</li>
+        </ol>
+        <p className="mt-3 text-[13px] font-medium text-ink-2">{t('autostart.anyTitle')}</p>
+        <ol className="mt-1 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-ink-2">
+          <li>{t('autostart.any1')}</li>
+          <li>{t('autostart.any2')}</li>
+          <li>{t('autostart.any3')}</li>
+        </ol>
+      </details>
     </Section>
   );
 }
@@ -680,6 +827,8 @@ function DataSection() {
         {lastExport ? t('settings.lastExport', { date: fmt.dateTime(lastExport) }) : t('settings.neverExported')}
       </p>
 
+      <AutoBackupBlock />
+
       {pendingImport ? (
         <ConfirmDialog
           tone="danger"
@@ -704,11 +853,100 @@ function DataSection() {
   );
 }
 
+/** Daily backup into a folder (SPEC §11): pick it once; the app writes a file each day it opens. */
+function AutoBackupBlock() {
+  const db = useDb();
+  const today = useToday();
+  const toast = useToast();
+  const reportError = useReportError();
+  const { t, fmt } = useI18n();
+  const state = useLiveQuery(loadAutoBackup, []);
+  const [permission, setPermission] = useState<'granted' | 'denied' | 'prompt' | null>(null);
+  const folder = state?.folder ?? null;
+
+  useEffect(() => {
+    if (!folder) return;
+    const check = () => void folderPermission(folder).then(setPermission, () => setPermission(null));
+    check();
+    window.addEventListener('focus', check);
+    return () => window.removeEventListener('focus', check);
+  }, [folder]);
+
+  const backUpNow = async (ask: boolean) => {
+    try {
+      const result = await runAutoBackup(db, today, { force: true, ask });
+      if (folder) setPermission(await folderPermission(folder));
+      toast(result === 'done' ? { message: t('autoBackup.done') } : { message: t('autoBackup.needsPermission'), tone: 'error' });
+    } catch (error) {
+      reportError(error);
+    }
+  };
+
+  const choose = async () => {
+    let picked: BackupFolder;
+    try {
+      const picker = (window as unknown as { showDirectoryPicker(o: object): Promise<BackupFolder> }).showDirectoryPicker;
+      picked = await picker({ id: 'purrsist-backup', mode: 'readwrite' });
+    } catch {
+      return; // closed the picker
+    }
+    const next: AutoBackupState = { folder: picked, lastAt: null, lastDate: null };
+    await saveAutoBackup(next);
+    setPermission('granted');
+    await backUpNow(false);
+  };
+
+  const stop = () => saveAutoBackup({ folder: null, lastAt: null, lastDate: null }).catch(reportError);
+
+  return (
+    <div className="mt-5 border-t border-line pt-5">
+      <p className="text-sm font-medium text-ink">{t('autoBackup.title')}</p>
+      {!autoBackupSupported() ? (
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t('autoBackup.unsupported')}</p>
+      ) : !state ? null : !folder ? (
+        <>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{t('autoBackup.help')}</p>
+          <Button className="mt-3" onClick={choose}>
+            <FolderOpen size={16} />
+            {t('autoBackup.choose')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+            {t('autoBackup.into', { folder: folder.name })}{' '}
+            {state.lastAt ? t('autoBackup.last', { date: fmt.dateTime(state.lastAt) }) : null}
+          </p>
+          {permission === 'prompt' || permission === 'denied' ? (
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{t('autoBackup.needsPermission')}</p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {permission === 'prompt' || permission === 'denied' ? (
+              <Button variant="primary" onClick={() => void backUpNow(true)}>
+                {t('autoBackup.continue')}
+              </Button>
+            ) : (
+              <Button onClick={() => void backUpNow(false)}>{t('autoBackup.now')}</Button>
+            )}
+            <Button variant="ghost" onClick={choose}>
+              {t('autoBackup.change')}
+            </Button>
+            <Button variant="ghost" onClick={stop}>
+              {t('autoBackup.stop')}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ArchivedSection({ habits }: { habits: Habit[] }) {
   const db = useDb();
   const toast = useToast();
   const reportError = useReportError();
   const { t } = useI18n();
+  const habitLabel = useHabitLabel();
   const [deleting, setDeleting] = useState<Habit | null>(null);
 
   return (
@@ -721,12 +959,12 @@ function ArchivedSection({ habits }: { habits: Habit[] }) {
             <li key={h.id} className="flex items-center gap-3 py-2">
               <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: habitColorVar(h.color) }} />
               <Link to={`/habit/${h.id}`} className="min-w-0 flex-1 truncate rounded-md text-sm text-ink hover:underline">
-                {h.name}
+                <HabitName habit={h} />
               </Link>
               <IconButton
                 label={t('common.restore')}
                 onClick={() =>
-                  restoreHabit(db, h.id).then(() => toast({ message: t('restore.done', { name: h.name }) }), reportError)
+                  restoreHabit(db, h.id).then(() => toast({ message: t('restore.done', { name: habitLabel(h) }) }), reportError)
                 }
               >
                 <ArchiveRestore size={17} />
@@ -741,14 +979,14 @@ function ArchivedSection({ habits }: { habits: Habit[] }) {
       {deleting ? (
         <ConfirmDialog
           tone="danger"
-          title={t('delete.title', { name: deleting.name })}
+          title={t('delete.title', { name: habitLabel(deleting) })}
           body={t('delete.body')}
           confirmLabel={t('common.delete')}
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
             try {
               await deleteHabit(db, deleting.id);
-              toast({ message: t('delete.done', { name: deleting.name }) });
+              toast({ message: t('delete.done', { name: habitLabel(deleting) }) });
             } catch (error) {
               reportError(error);
             }

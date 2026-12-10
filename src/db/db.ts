@@ -52,6 +52,18 @@ export class PurrsistDB extends Dexie {
             if (habit.focusGoal === undefined) habit.focusGoal = null;
           }),
       );
+    // Phase 8: private habits and per-habit reminder times.
+    this.version(5)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('habits')
+          .toCollection()
+          .modify((habit: Partial<Habit>) => {
+            if (habit.private === undefined) habit.private = false;
+            if (habit.reminder === undefined) habit.reminder = null;
+          }),
+      );
   }
 }
 

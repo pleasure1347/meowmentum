@@ -2,6 +2,7 @@ import { isDateStr, type DateStr } from '../lib/dates';
 import { DomainError } from '../domain/errors';
 import { FOCUS_GOAL_MAX, isFocusGoal } from '../domain/focus';
 import { HABIT_NAME_MAX, validateHabitName } from '../domain/habitDays';
+import { isTimeStr } from '../domain/sleep';
 import type { HabitColor } from '../domain/habitColors';
 import type { Habit } from '../domain/types';
 import { isAlive, type PurrsistDB } from './db';
@@ -15,6 +16,16 @@ export interface HabitInput {
   pinned: boolean;
   /** Pomodoros a day that check it automatically (SPEC §3); null or absent = checked by hand. */
   focusGoal?: number | null;
+  /** Always shown as •••• (SPEC §11). Absent = keep (update) / false (create). */
+  private?: boolean;
+  /** Its own reminder time `HH:MM`; null = none. Absent = keep (update) / none (create). */
+  reminder?: string | null;
+}
+
+function cleanReminder(reminder: string | null | undefined): string | null | undefined {
+  if (reminder === undefined || reminder === null) return reminder;
+  if (!isTimeStr(reminder)) throw new DomainError('reminder-time');
+  return reminder;
 }
 
 function cleanName(name: string): string {
@@ -62,6 +73,8 @@ export async function createHabit(db: PurrsistDB, input: HabitInput, today: Date
       archivedAt: null,
       autoCheck: focusGoal === null ? null : 'focus',
       focusGoal,
+      private: input.private ?? false,
+      reminder: cleanReminder(input.reminder) ?? null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -79,6 +92,7 @@ export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput,
   const name = cleanName(input.name);
   checkStartDate(input.startDate, today);
   const focusGoal = cleanFocusGoal(input.focusGoal);
+  const reminder = cleanReminder(input.reminder);
   const isFocus = await db.transaction('rw', db.habits, db.completions, async () => {
     const habit = await db.habits.get(id);
     if (!isAlive(habit)) throw new DomainError('habit-not-found');
@@ -107,6 +121,8 @@ export async function updateHabit(db: PurrsistDB, id: string, input: HabitInput,
       pinnedAt: input.pinned ? (habit.pinnedAt ?? now) : null,
       autoCheck: sleep ? 'sleep' : goal === null ? null : 'focus',
       focusGoal: goal,
+      ...(input.private === undefined ? {} : { private: input.private }),
+      ...(reminder === undefined ? {} : { reminder }),
       updatedAt: now,
     });
     return goal !== null;

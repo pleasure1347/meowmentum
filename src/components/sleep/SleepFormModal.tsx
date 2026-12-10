@@ -28,6 +28,7 @@ import { Star } from '../pixel/SleepSprites';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
+import { habitLabelNow } from '../../lib/privacy';
 
 type Field = 'night' | 'times' | 'quality' | 'note';
 
@@ -134,7 +135,7 @@ export function SleepFormModal({ night: firstNight, nightEditable, afterCheckIn,
       const result = await saveSleep(db, form, today, t('sleep.habitName'));
       playSfx(result.earned > 0 ? 'coin' : 'check');
       toast({ message: result.earned > 0 ? t('sleep.savedEarn', { fish: result.earned }) : t('sleep.saved') });
-      if (result.habitCreated) toast({ message: t('sleep.habitCreated', { name: result.habitCreated.name }) });
+      if (result.habitCreated) toast({ message: t('sleep.habitCreated', { name: habitLabelNow(result.habitCreated) }) });
       onClose();
     } catch (err) {
       const field = err instanceof DomainError ? FIELD_OF[err.code] : undefined;

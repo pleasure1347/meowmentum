@@ -20,6 +20,8 @@ import { monthlyRates, rateBetween } from '../domain/stats';
 import { summarizeHabit } from '../domain/streak';
 import { useI18n } from '../i18n';
 import { useToday } from '../lib/today';
+import { useHabitLabel } from '../lib/privacy';
+import { HabitName } from '../components/habit/HabitName';
 
 /** Counted days before the weekday chart shows: two of every weekday. */
 const WEEKDAY_MIN_DAYS = 14;
@@ -35,6 +37,7 @@ export function HabitDetailPage() {
   const toast = useToast();
   const reportError = useReportError();
   const { t, fmt } = useI18n();
+  const habitLabel = useHabitLabel();
   const { toggleDay, dialog } = useDayToggle();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -68,7 +71,7 @@ export function HabitDetailPage() {
       await archiveHabit(db, habit.id);
       navigate('/');
       toast({
-        message: t('archive.done', { name: habit.name }),
+        message: t('archive.done', { name: habitLabel(habit) }),
         action: { label: t('common.undo'), onClick: () => void restoreHabit(db, habit.id).catch(reportError) },
       });
     } catch (error) {
@@ -79,7 +82,7 @@ export function HabitDetailPage() {
   const restore = async () => {
     try {
       await restoreHabit(db, habit.id);
-      toast({ message: t('restore.done', { name: habit.name }) });
+      toast({ message: t('restore.done', { name: habitLabel(habit) }) });
     } catch (error) {
       reportError(error);
     }
@@ -99,11 +102,14 @@ export function HabitDetailPage() {
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span aria-hidden className="size-3.5 shrink-0 rounded-[4px]" style={{ background: habitColorVar(habit.color) }} />
-            <h1 className="truncate text-2xl font-semibold text-ink">{habit.name}</h1>
+            <h1 className="truncate text-2xl font-semibold text-ink">
+              <HabitName habit={habit} />
+            </h1>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
             <span>{t('detail.since', { date: fmt.long(habit.startDate) })}</span>
             {habit.nextDayConfirm ? <Tag>{t('detail.nextDayTag')}</Tag> : null}
+            {habit.private ? <Tag>{t('detail.privateTag')}</Tag> : null}
             {isPinned ? <Tag>{t('detail.pinnedTag')}</Tag> : null}
             {archived ? <Tag>{t('detail.archivedTag')}</Tag> : null}
           </div>
@@ -170,14 +176,14 @@ export function HabitDetailPage() {
       {confirmDelete ? (
         <ConfirmDialog
           tone="danger"
-          title={t('delete.title', { name: habit.name })}
+          title={t('delete.title', { name: habitLabel(habit) })}
           body={t('delete.body')}
           confirmLabel={t('common.delete')}
           onClose={() => setConfirmDelete(false)}
           onConfirm={async () => {
             try {
               await deleteHabit(db, habit.id);
-              toast({ message: t('delete.done', { name: habit.name }) });
+              toast({ message: t('delete.done', { name: habitLabel(habit) }) });
               navigate('/');
             } catch (error) {
               reportError(error);
