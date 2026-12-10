@@ -17,6 +17,16 @@ export async function saveFocusSettings(db: PurrsistDB, settings: FocusSettings,
   await db.kv.put({ key: FOCUS_SETTINGS_KEY, value: { ...settings }, updatedAt: now });
 }
 
+/**
+ * Change some settings, merged with what is stored right now (in one
+ * transaction), so two quick changes in a row never overwrite each other.
+ */
+export async function updateFocusSettings(db: PurrsistDB, patch: Partial<FocusSettings>, now = Date.now()) {
+  await db.transaction('rw', db.kv, async () => {
+    await saveFocusSettings(db, { ...(await loadFocusSettings(db)), ...patch }, now);
+  });
+}
+
 /** Finished pomodoros on a day, from the database. */
 export async function pomodoroCount(db: PurrsistDB, date: DateStr): Promise<number> {
   return (await db.focusSessions.where('date').equals(date).toArray()).filter(isFinished).length;

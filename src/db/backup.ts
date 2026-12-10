@@ -113,7 +113,7 @@ function isCheckIn(r: unknown): r is CheckIn {
   );
 }
 
-const LEDGER_KINDS = new Set(['card-buy', 'card-use']);
+const LEDGER_KINDS = new Set(['card-buy', 'card-use', 'shop-buy']);
 
 function isLedgerEntry(r: unknown): r is LedgerEntry {
   return (

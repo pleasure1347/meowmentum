@@ -1,20 +1,32 @@
-import { useMemo, type ReactNode } from 'react';
-import { Ticket } from 'lucide-react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Pencil, Ticket } from 'lucide-react';
 import { AchievementWall } from '../components/milestones/AchievementWall';
 import { CatCompanion } from '../components/pixel/CatCompanion';
 import { Clover } from '../components/pixel/Clover';
 import { Fish } from '../components/pixel/Fish';
-import { useCheckIns, useCompletions, useDoneIndex, useFocusSessions, useHabits, useMilestones, useWallet } from '../db/DbContext';
+import { itemName, Shop } from '../components/shop/Shop';
+import { Button, IconButton } from '../components/ui/Button';
+import { useReportError } from '../components/habit/useReportError';
+import {
+  useCheckIns,
+  useCompletions,
+  useDb,
+  useDoneIndex,
+  useFocusSessions,
+  useHabits,
+  useMilestones,
+  useShop,
+  useWallet,
+} from '../db/DbContext';
+import { saveOutfit, type ShopState } from '../db/shopRepo';
+import { MAX_NAME_LENGTH, renameCat } from '../domain/shop';
 import { MAX_CARDS } from '../domain/economy';
 import { focusHours } from '../domain/milestones';
 import { useI18n } from '../i18n';
 import type { DateStr } from '../lib/dates';
 import { useToday } from '../lib/today';
 
-/**
- * SPEC §10 猫咪: the cat, the pocket and the achievement wall. The shop and
- * outfits join it in phase 7.
- */
+/** SPEC §10 猫咪: the cat (with its name), the pocket, the shop and wardrobe, and the achievement wall. */
 export function CatPage() {
   const milestones = useMilestones();
   const habits = useHabits();
@@ -23,6 +35,7 @@ export function CatPage() {
   const checkIns = useCheckIns();
   const sessions = useFocusSessions();
   const wallet = useWallet();
+  const shop = useShop();
   const today = useToday();
   const { t } = useI18n();
 
@@ -39,7 +52,8 @@ export function CatPage() {
     completions === undefined ||
     checkIns === undefined ||
     sessions === undefined ||
-    wallet === undefined
+    wallet === undefined ||
+    shop === undefined
   ) {
     return null;
   }
@@ -56,7 +70,8 @@ export function CatPage() {
       >
         <CatCompanion mood={milestones.length > 0 ? 'badge' : 'awake'} scale={4} />
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <p className="text-[15px] font-medium text-ink">
+          <CatName shop={shop} />
+          <p className="mt-1 text-[13px] text-ink-2">
             {milestones.length > 0 ? t('catPage.badges', { n: milestones.length }) : t('catPage.noBadges')}
           </p>
           <div role="group" aria-label={t('wallet.label')} className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2 sm:justify-start">
@@ -68,9 +83,10 @@ export function CatPage() {
               value={t('wallet.cardsValue', { n: wallet.cards, max: MAX_CARDS })}
             />
           </div>
-          <p className="mt-3 text-[12px] text-ink-3">{t('catPage.shopSoon')}</p>
         </div>
       </section>
+
+      <Shop shop={shop} wallet={wallet} />
 
       <AchievementWall
         milestones={milestones}
@@ -81,6 +97,67 @@ export function CatPage() {
         today={today}
       />
     </>
+  );
+}
+
+/** The companion's name, editable in place; an empty name goes back to the breed. */
+function CatName({ shop }: { shop: ShopState }) {
+  const { t } = useI18n();
+  const db = useDb();
+  const report = useReportError();
+  const [draft, setDraft] = useState<string | null>(null);
+  const { outfit } = shop;
+  const breed = itemName(t, outfit.cat);
+  const name = outfit.names[outfit.cat] ?? breed;
+
+  if (draft === null) {
+    return (
+      <div className="flex items-center justify-center gap-1 sm:justify-start">
+        <h2 className="pixel pixel-24 min-w-0 truncate text-ink">{name}</h2>
+        <IconButton label={t('catPage.rename')} className="size-8" onClick={() => setDraft(outfit.names[outfit.cat] ?? '')}>
+          <Pencil size={15} />
+        </IconButton>
+      </div>
+    );
+  }
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    saveOutfit(db, renameCat(outfit, outfit.cat, draft))
+      .then(() => setDraft(null))
+      .catch(report);
+  };
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-1.5">
+      <label htmlFor="cat-name" className="sr-only">
+        {t('catPage.nameLabel')}
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="cat-name"
+          autoFocus
+          value={draft}
+          placeholder={breed}
+          maxLength={MAX_NAME_LENGTH * 2}
+          aria-describedby="cat-name-hint"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setDraft(null);
+          }}
+          className="h-9 min-w-0 flex-1 rounded-xl border border-line bg-surface-2 px-3 text-[15px] text-ink outline-none focus:border-accent"
+        />
+        <Button size="sm" variant="primary" type="submit" className="h-9">
+          {t('catPage.nameSave')}
+        </Button>
+        <Button size="sm" variant="ghost" className="h-9" onClick={() => setDraft(null)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+      <p id="cat-name-hint" className="text-[11px] text-ink-3">
+        {t('catPage.nameHint', { breed })}
+      </p>
+    </form>
   );
 }
 

@@ -9,6 +9,7 @@ import type { CheckIn, Completion, CompletionSource, Habit } from '../domain/typ
 import { loadWallet, walletTables } from './economyRepo';
 import { loadFocusSettings, pomodoroCount } from './focusRepo';
 import { loadMilestones, milestoneTables } from './milestonesRepo';
+import { loadShop, type ShopState } from './shopRepo';
 import { loadSleepGoal } from './sleepRepo';
 import type { PurrsistDB } from './db';
 
@@ -119,6 +120,12 @@ export function useSleepHabitChecked(): boolean | undefined {
 }
 
 /** Every milestone reached so far, oldest first (SPEC §9). `undefined` while loading. */
+/** What is owned from the shop and what the companion wears (SPEC §4 商店). */
+export function useShop(): ShopState | undefined {
+  const db = useDb();
+  return useLiveQuery(() => loadShop(db), [db]);
+}
+
 export function useMilestones(): Milestone[] | undefined {
   const db = useDb();
   return useLiveQuery(() => db.transaction('r', milestoneTables(db), () => loadMilestones(db)), [db]);

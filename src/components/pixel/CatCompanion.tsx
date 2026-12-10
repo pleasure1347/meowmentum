@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { useI18n } from '../../i18n';
-import { CAT_BADGE, CAT_FISH, CAT_HAPPY, CAT_READ, CAT_SIT } from './catSprites';
+import { useShop } from '../../db/DbContext';
+import { catFrames, catPalette, PLAIN_LOOK, type Look } from './catLook';
+import type { PoseName } from './catSprites';
 import { PixelSprite } from './PixelSprite';
-import { CAT_PALETTE, CAT_SLEEPING } from './sprites';
 
 /**
  * - `asleep`: not checked in yet
@@ -53,15 +54,15 @@ const BLINK = [3400, 160] as const;
 const WAG = [650, 650] as const;
 const SWAY = [2200, 900] as const;
 
-const FRAMES: Record<CatMood, readonly (readonly string[])[]> = {
-  asleep: [CAT_SLEEPING],
-  awake: CAT_SIT,
-  happy: CAT_HAPPY,
-  party: CAT_HAPPY,
-  focus: CAT_READ,
-  break: CAT_HAPPY,
-  fish: CAT_FISH,
-  badge: CAT_BADGE,
+const POSE: Record<CatMood, PoseName> = {
+  asleep: 'sleep',
+  awake: 'sit',
+  happy: 'happy',
+  party: 'happy',
+  focus: 'read',
+  break: 'happy',
+  fish: 'fish',
+  badge: 'badge',
 };
 // Awake: eyes open, a quick blink now and then. Reading: an unhurried tail. Otherwise a lazy wag.
 const HOLDS: Record<CatMood, readonly number[]> = {
@@ -92,9 +93,14 @@ const LABEL = {
   badge: 'cat.badge',
 } as const;
 
-/** The home companion: original pixel cat whose pose follows the day. */
-export function CatCompanion({ mood, scale = 4 }: { mood: CatMood; scale?: number }) {
+/**
+ * The home companion: original pixel cat whose pose follows the day, in the
+ * coat and accessories chosen on the cat page (or `look`, for previews).
+ */
+export function CatCompanion({ mood, scale = 4, look }: { mood: CatMood; scale?: number; look?: Look }) {
   const { t } = useI18n();
+  const shop = useShop();
+  const shown = look ?? (shop ? { cat: shop.outfit.cat, wear: shop.outfit.wear } : PLAIN_LOOK);
   const reduceMotion = useReducedMotion() ?? false;
   const previous = useRef(mood);
   const [waking, setWaking] = useState(false);
@@ -109,7 +115,7 @@ export function CatCompanion({ mood, scale = 4 }: { mood: CatMood; scale?: numbe
     previous.current = mood;
   }, [mood, reduceMotion]);
 
-  const frames = FRAMES[mood];
+  const frames = catFrames(POSE[mood], shown);
   const frame = useFrame(frames.length, HOLDS[mood], !reduceMotion);
   const rows = frames[frame] ?? frames[0]!;
 
@@ -123,7 +129,7 @@ export function CatCompanion({ mood, scale = 4 }: { mood: CatMood; scale?: numbe
       style={{ width: 25 * scale, height: 17 * scale }}
     >
       <div className={`origin-bottom ${motionClass}`}>
-        <PixelSprite rows={rows} palette={CAT_PALETTE} scale={scale} />
+        <PixelSprite rows={rows} palette={catPalette(shown.cat)} scale={scale} />
       </div>
       {mood === 'asleep' ? (
         <>
