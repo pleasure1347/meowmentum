@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { useI18n } from '../../i18n';
-import { CAT_FISH, CAT_HAPPY, CAT_READ, CAT_SIT } from './catSprites';
+import { CAT_BADGE, CAT_FISH, CAT_HAPPY, CAT_READ, CAT_SIT } from './catSprites';
 import { PixelSprite } from './PixelSprite';
 import { CAT_PALETTE, CAT_SLEEPING } from './sprites';
 
@@ -13,8 +13,9 @@ import { CAT_PALETTE, CAT_SLEEPING } from './sprites';
  * - `focus`: a pomodoro is running — glasses on, reading (SPEC §7)
  * - `break`: on a break — stretches now and then
  * - `fish`: a pomodoro just finished — brings a fish
+ * - `badge`: proud of its milestones — holds up a medal (SPEC §7)
  */
-export type CatMood = 'asleep' | 'awake' | 'happy' | 'party' | 'focus' | 'break' | 'fish';
+export type CatMood = 'asleep' | 'awake' | 'happy' | 'party' | 'focus' | 'break' | 'fish' | 'badge';
 
 /** Pick the mood from today's check-in and habit progress. */
 export function catMood(checkedIn: boolean, done: number, total: number): CatMood {
@@ -60,6 +61,7 @@ const FRAMES: Record<CatMood, readonly (readonly string[])[]> = {
   focus: CAT_READ,
   break: CAT_HAPPY,
   fish: CAT_FISH,
+  badge: CAT_BADGE,
 };
 // Awake: eyes open, a quick blink now and then. Reading: an unhurried tail. Otherwise a lazy wag.
 const HOLDS: Record<CatMood, readonly number[]> = {
@@ -70,6 +72,7 @@ const HOLDS: Record<CatMood, readonly number[]> = {
   focus: SWAY,
   break: WAG,
   fish: WAG,
+  badge: WAG,
 };
 const MOTION: Partial<Record<CatMood, string>> = {
   asleep: 'cat-breathe',
@@ -86,6 +89,7 @@ const LABEL = {
   focus: 'cat.focus',
   break: 'cat.break',
   fish: 'cat.fish',
+  badge: 'cat.badge',
 } as const;
 
 /** The home companion: original pixel cat whose pose follows the day. */

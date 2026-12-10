@@ -75,6 +75,8 @@ export interface ChartProps {
   over?: ReactNode;
   /** The data marks; `active` is the item under the pointer or keyboard cursor. */
   children: (active: number | null) => ReactNode;
+  /** Color of the series marks, for the tooltip's line key. */
+  seriesColor?: string;
 }
 
 function nearestByX(count: number, xOf: (i: number) => number, x: number): number | null {
@@ -105,7 +107,23 @@ function isFocusVisible(el: Element): boolean {
  * pointer + keyboard cursor and the tooltip. Tooltips only enhance — each
  * chart's table view carries the same values.
  */
-export function Chart({ plot, label, count, xOf, pick, anchorOf, tip, yTicks, xTicks, crosshair, bandOf, under, over, children }: ChartProps) {
+export function Chart({
+  plot,
+  label,
+  count,
+  xOf,
+  pick,
+  anchorOf,
+  tip,
+  yTicks,
+  xTicks,
+  crosshair,
+  bandOf,
+  under,
+  over,
+  children,
+  seriesColor = 'var(--chart-series)',
+}: ChartProps) {
   const { t } = useI18n();
   const [active, setActive] = useState<number | null>(null);
   const [viaKeys, setViaKeys] = useState(false);
@@ -255,6 +273,7 @@ export function Chart({ plot, label, count, xOf, pick, anchorOf, tip, yTicks, xT
           x={anchor.x}
           y={Math.min(Math.max(anchor.y, plot.top + 12), plot.bottom - 12)}
           flip={flip}
+          seriesColor={seriesColor}
         />
       ) : null}
       <p className="sr-only" aria-live="polite">
@@ -264,7 +283,7 @@ export function Chart({ plot, label, count, xOf, pick, anchorOf, tip, yTicks, xT
   );
 }
 
-function LineKey({ kind }: { kind: 'series' | 'goal' }) {
+function LineKey({ kind, seriesColor }: { kind: 'series' | 'goal'; seriesColor: string }) {
   return (
     <svg width={14} height={4} aria-hidden="true" className="shrink-0">
       <line
@@ -274,7 +293,7 @@ function LineKey({ kind }: { kind: 'series' | 'goal' }) {
         y2={2}
         strokeWidth={2}
         strokeLinecap="round"
-        stroke={kind === 'series' ? 'var(--chart-series)' : 'var(--chart-goal)'}
+        stroke={kind === 'series' ? seriesColor : 'var(--chart-goal)'}
         strokeDasharray={kind === 'goal' ? '3 3' : undefined}
       />
     </svg>
@@ -282,7 +301,7 @@ function LineKey({ kind }: { kind: 'series' | 'goal' }) {
 }
 
 /** Value first, label second: the reader already knows the series and wants the number. */
-function ChartTooltip({ tip, x, y, flip }: { tip: Tip; x: number; y: number; flip: boolean }) {
+function ChartTooltip({ tip, x, y, flip, seriesColor }: { tip: Tip; x: number; y: number; flip: boolean; seriesColor: string }) {
   return (
     <div
       aria-hidden="true"
@@ -292,7 +311,7 @@ function ChartTooltip({ tip, x, y, flip }: { tip: Tip; x: number; y: number; fli
       <p className="text-ink-3">{tip.title}</p>
       {tip.rows.map((row, i) => (
         <p key={i} className="mt-1 flex items-center gap-1.5">
-          {row.key ? <LineKey kind={row.key} /> : null}
+          {row.key ? <LineKey kind={row.key} seriesColor={seriesColor} /> : null}
           <span className="font-semibold tabular-nums text-ink">{row.value}</span>
           {row.label ? <span className="text-ink-2">{row.label}</span> : null}
         </p>

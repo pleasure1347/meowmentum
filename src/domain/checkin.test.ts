@@ -83,6 +83,7 @@ describe('computeWallet', () => {
       ],
       sleeps: [],
       focusSessions: [],
+      milestones: [],
     });
     expect(wallet).toEqual({ fish: 10 + 30 + 8 - 60, clovers: 1, cards: 0 });
   });
@@ -93,6 +94,7 @@ describe('computeWallet', () => {
       ledger: [{ fish: -60, clovers: 0, cards: 1, deletedAt: null }],
       sleeps: [],
       focusSessions: [],
+      milestones: [],
     });
     expect(wallet).toEqual({ fish: -60, clovers: 0, cards: 1 });
   });
@@ -107,6 +109,7 @@ describe('computeWallet', () => {
         { source: 'on-time', deletedAt: 9 },
       ],
       focusSessions: [],
+      milestones: [],
     });
     expect(wallet.fish).toBe(2);
   });
@@ -125,6 +128,7 @@ describe('computeWallet', () => {
       ledger: [],
       sleeps: [],
       focusSessions: [],
+      milestones: [],
     });
     expect(wallet.fish).toBe(4);
   });
@@ -140,6 +144,7 @@ describe('computeWallet', () => {
         { status: 'abandoned', ...live },
         { status: 'completed', deletedAt: 4 },
       ],
+      milestones: [],
     });
     expect(wallet.fish).toBe(6);
   });

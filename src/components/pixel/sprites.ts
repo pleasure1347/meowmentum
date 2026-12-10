@@ -70,6 +70,44 @@ export const CAT_PALETTE: Record<string, string> = {
   k: '#8b5cf6',
   x: '#7a4521',
   y: '#e3a15c',
+  // Milestone medal: u = rim, m = gold, n = shine, d = shade; r / q = ribbon (light / shade).
+  u: '#9a6a12',
+  m: '#f5c84c',
+  n: '#fde68a',
+  d: '#d9a52e',
+  r: '#a78bfa',
+  q: '#7c5ce0',
+};
+
+/**
+ * Milestone medal for the achievement wall, 11×12: a ribbon V over a gold
+ * coin. r / q = ribbon (light / shade, one pair per track), u = rim,
+ * m = gold, n = shine, d = shade.
+ */
+export const MEDAL = [
+  'rrr.....qqq',
+  '.rrr...qqq.',
+  '..rrr.qqq..',
+  '...rrqqq...',
+  '...uuuuu...',
+  '..umnnmmu..',
+  '.umnmmmmdu.',
+  '.unmmmmmdu.',
+  '.ummmmmmdu.',
+  '.ummmmmddu.',
+  '..umddddu..',
+  '...uuuuu...',
+];
+
+export const MEDAL_GOLD: Record<string, string> = { u: '#9a6a12', m: '#f5c84c', n: '#fde68a', d: '#d9a52e' };
+/** A medal not earned yet: the same shape in the surface grays. */
+export const MEDAL_LOCKED: Record<string, string> = {
+  r: 'var(--line-strong)',
+  q: 'var(--line-strong)',
+  u: 'var(--line-strong)',
+  m: 'var(--surface-3)',
+  n: 'var(--surface-3)',
+  d: 'var(--surface-3)',
 };
 
 /**

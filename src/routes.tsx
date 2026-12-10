@@ -1,10 +1,12 @@
 import type { RouteObject } from 'react-router';
 import { Layout } from './components/Layout';
+import { CatPage } from './pages/CatPage';
 import { FocusPage } from './pages/FocusPage';
 import { HabitDetailPage } from './pages/HabitDetailPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SleepPage } from './pages/SleepPage';
+import { StatsPage } from './pages/StatsPage';
 import { TodayPage } from './pages/TodayPage';
 
 export const routes: RouteObject[] = [
@@ -16,6 +18,8 @@ export const routes: RouteObject[] = [
       { path: 'habit/:id', element: <HabitDetailPage /> },
       { path: 'focus', element: <FocusPage /> },
       { path: 'sleep', element: <SleepPage /> },
+      { path: 'stats', element: <StatsPage /> },
+      { path: 'cat', element: <CatPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

@@ -37,7 +37,8 @@ describe('checkIn', () => {
     const { checkIn: c, streakDay } = await checkIn(db, TODAY, always);
     expect(streakDay).toBe(7);
     expect(c).toMatchObject({ fish: 30, clover: true });
-    expect(await loadWallet(db)).toEqual({ fish: 6 * 10 + 30, clovers: 1, cards: 0 });
+    // Plus the 7-day check-in milestone (+14, SPEC §9).
+    expect(await loadWallet(db)).toEqual({ fish: 6 * 10 + 30 + 14, clovers: 1, cards: 0 });
   });
 
   it('rolls against the streak-scaled chance', async () => {
@@ -52,13 +53,13 @@ describe('cards', () => {
   it('cost 60 fish, stack to 3, and need the fish', async () => {
     await expect(buyCard(db, TODAY)).rejects.toMatchObject({ code: 'not-enough-fish' });
     const days = Array.from({ length: 25 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`);
-    await checkInOn(days); // 25 days: 3 week bonuses → 22×10 + 3×30 = 310 fish
-    expect((await loadWallet(db)).fish).toBe(310);
+    await checkInOn(days); // 25 days: 3 week bonuses → 22×10 + 3×30 = 310 fish, plus the 7- and 21-day milestones (14 + 42)
+    expect((await loadWallet(db)).fish).toBe(310 + 14 + 42);
     await buyCard(db, TODAY);
     await buyCard(db, TODAY);
     await buyCard(db, TODAY);
     await expect(buyCard(db, TODAY)).rejects.toMatchObject({ code: 'max-cards' });
-    expect(await loadWallet(db)).toEqual({ fish: 310 - 180, clovers: 0, cards: 3 });
+    expect(await loadWallet(db)).toEqual({ fish: 310 + 14 + 42 - 180, clovers: 0, cards: 3 });
   });
 });
 

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { onBackdrop } from '../../lib/dialogs';
 
 interface ModalProps {
   title: string;
@@ -15,13 +16,6 @@ interface ModalProps {
  * Accessible modal on native <dialog>: focus trap, Esc and backdrop click
  * close it. Mount it to open; unmount (via `onClose`) to close.
  */
-/** True when the pointer is on the backdrop: outside the dialog's box, not just on its padding or scrollbar. */
-function onBackdrop(e: MouseEvent<HTMLDialogElement>): boolean {
-  if (e.target !== e.currentTarget) return false;
-  const box = e.currentTarget.getBoundingClientRect();
-  return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
-}
-
 export function Modal({ title, onClose, children, footer, initialFocus }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);

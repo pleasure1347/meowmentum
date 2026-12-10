@@ -253,6 +253,18 @@ dialog.modal[open]::backdrop {
   }
 }
 
+/* The milestone card: the dialog box itself is see-through and the card is
+   inside it, so the confetti layer (also inside, below the card) can fall
+   over the dimmed page but behind the card. */
+dialog.modal.celebrate {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
 /* Floating "z z" above the sleeping cat. */
 @keyframes float-z {
   0% {
