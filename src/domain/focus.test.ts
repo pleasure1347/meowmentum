@@ -20,6 +20,7 @@ import {
   resumeRun,
   skipBreak,
   startFocus,
+  stopsAmbient,
   summarizeFocus,
   type FocusSession,
   type FocusTimer,
@@ -214,6 +215,35 @@ describe('the timer', () => {
     expect(formatClock(400)).toBe('00:01');
     expect(formatClock(0)).toBe('00:00');
     expect(formatClock(90 * MIN)).toBe('90:00');
+  });
+});
+
+describe('auto ambient', () => {
+  it('stops when you pause or give up a running focus', () => {
+    const timer = focusing();
+    expect(stopsAmbient(timer, pauseRun(timer, at(9, 10)), at(9, 10))).toBe(true);
+    expect(stopsAmbient(timer, abandonFocus(timer, at(9, 10)).timer, at(9, 10))).toBe(true);
+  });
+
+  it('keeps playing when a focus runs out, through the break and after it', () => {
+    const timer = focusing();
+    const onBreak = advance(timer, S, at(9, 26)).timer;
+    expect(onBreak.run?.phase).toBe('short-break');
+    expect(stopsAmbient(timer, onBreak, at(9, 26))).toBe(false);
+    // Back after the break is over too: both phases settle at once.
+    const idle = advance(timer, S, at(10)).timer;
+    expect(idle.run).toBeNull();
+    expect(stopsAmbient(timer, idle, at(10))).toBe(false);
+    expect(stopsAmbient(onBreak, idle, at(10))).toBe(false);
+    expect(stopsAmbient(onBreak, skipBreak(onBreak), at(9, 27))).toBe(false);
+  });
+
+  it('only reacts to leaving a running focus', () => {
+    const paused = pauseRun(focusing(), at(9, 10));
+    expect(stopsAmbient(paused, resumeRun(paused, at(9, 20)), at(9, 20))).toBe(false);
+    expect(stopsAmbient(paused, abandonFocus(paused, at(9, 20)).timer, at(9, 20))).toBe(false);
+    const timer = focusing();
+    expect(stopsAmbient(timer, timer, at(9, 5))).toBe(false);
   });
 });
 

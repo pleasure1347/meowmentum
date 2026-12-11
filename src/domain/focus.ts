@@ -209,6 +209,18 @@ export function skipBreak(timer: FocusTimer): FocusTimer {
   return { ...timer, run: null, cycleDone: run.phase === 'long-break' ? 0 : timer.cycleDone };
 }
 
+/**
+ * With auto ambient on, does going from `prev` to `next` stop the sound?
+ * Only when you leave a running focus yourself: pausing it or giving it up.
+ * A focus that runs out keeps the sound through its break and after it.
+ */
+export function stopsAmbient(prev: FocusTimer, next: FocusTimer, now: number): boolean {
+  const run = prev.run;
+  if (run?.phase !== 'focus' || run.pausedAt !== null) return false;
+  if (next.run?.id === run.id) return next.run.pausedAt !== null;
+  return now < run.endsAt;
+}
+
 export type FocusEvent =
   | { type: 'focus-done'; session: FocusSession; next: BreakPhase }
   | { type: 'break-done'; phase: BreakPhase };
