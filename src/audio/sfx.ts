@@ -54,26 +54,26 @@ const SOUNDS: Record<Sfx, Note[]> = {
     [A5, 0.46, 0.1],
     [C6, 0.56, 0.32],
   ],
-  /** A short rising blip: the clock starts. */
+  /** A short rising blip: the clock starts. Kept soft: it plays while you settle in. */
   focusStart: [
-    [E5, 0, 0.05, 'triangle'],
-    [A5, 0.05, 0.05, 'triangle'],
-    [E6, 0.1, 0.14, 'triangle'],
+    [E5, 0, 0.05, 'triangle', 0.6],
+    [A5, 0.05, 0.05, 'triangle', 0.6],
+    [E6, 0.1, 0.14, 'triangle', 0.6],
   ],
-  /** A pomodoro is done: a bright run, then the fish-coin. */
+  /** A pomodoro is done: a bright run, then the fish-coin. Soft, so it doesn't startle. */
   focusDone: [
-    [C6, 0, 0.1, 'triangle'],
-    [E6, 0.1, 0.1, 'triangle'],
-    [G6, 0.2, 0.1, 'triangle'],
-    [C7, 0.3, 0.34, 'triangle', 0.8],
-    [B5, 0.72, 0.07],
-    [E6, 0.79, 0.24],
+    [C6, 0, 0.1, 'triangle', 0.5],
+    [E6, 0.1, 0.1, 'triangle', 0.5],
+    [G6, 0.2, 0.1, 'triangle', 0.5],
+    [C7, 0.3, 0.34, 'triangle', 0.35],
+    [B5, 0.72, 0.07, 'square', 0.35],
+    [E6, 0.79, 0.24, 'square', 0.35],
   ],
   /** The break is over: a soft ding-dong-ding to call you back. */
   breakDone: [
-    [G5, 0, 0.16, 'sine', 1.2],
-    [C6, 0.18, 0.16, 'sine', 1.2],
-    [G5, 0.36, 0.3, 'sine', 1.2],
+    [G5, 0, 0.16, 'sine', 0.5],
+    [C6, 0.18, 0.16, 'sine', 0.5],
+    [G5, 0.36, 0.3, 'sine', 0.5],
   ],
   /** A milestone: a little fanfare (ta-da-da-daa, da-daaa) and a sparkle. */
   milestone: [

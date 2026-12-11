@@ -17,6 +17,7 @@ import {
   resumeRun,
   skipBreak,
   startFocus,
+  stopsAmbient,
   type FocusEvent,
   type FocusSession,
   type FocusSettings,
@@ -59,9 +60,6 @@ function withTimerLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
   return locks ? (locks.request(demoScoped('purrsist-focus-timer'), fn) as Promise<T>) : fn();
 }
-
-/** A focus phase counting down (not paused). */
-const isFocusing = (timer: FocusTimer) => timer.run?.phase === 'focus' && timer.run.pausedAt === null;
 
 export interface FocusControls {
   timer: FocusTimer;
@@ -234,14 +232,13 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // With the setting on, ambient sound is for focusing (SPEC §6): leaving a running
-  // focus (finished, paused, given up, or changed in another tab) stops it.
+  // With the setting on (SPEC §6): pausing or giving up a focus stops the ambient
+  // sound, here or in another tab; a focus that runs out keeps it through the break.
   const autoAmbient = settings?.autoAmbient ?? false;
-  const wasFocusing = useRef(isFocusing(timer));
+  const prevTimer = useRef(timer);
   useEffect(() => {
-    const focusing = isFocusing(timer);
-    if (wasFocusing.current && !focusing && autoAmbient) stopAmbient();
-    wasFocusing.current = focusing;
+    if (autoAmbient && stopsAmbient(prevTimer.current, timer, Date.now())) stopAmbient();
+    prevTimer.current = timer;
   }, [timer, autoAmbient]);
 
   useEffect(() => {
