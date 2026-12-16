@@ -3,12 +3,13 @@ import { CircleHelp } from 'lucide-react';
 import { useI18n, type MessageKey } from '../../i18n';
 import { Modal } from '../ui/Modal';
 
-type HelpPage = 'today' | 'focus' | 'sleep' | 'stats' | 'cat';
+type HelpPage = 'today' | 'focus' | 'sleep' | 'journal' | 'stats' | 'cat';
 
 const PAGE_NAME: Record<HelpPage, MessageKey> = {
   today: 'nav.today',
   focus: 'nav.focus',
   sleep: 'nav.sleep',
+  journal: 'nav.journal',
   stats: 'nav.stats',
   cat: 'nav.cat',
 };
@@ -17,6 +18,7 @@ const ITEMS: Record<HelpPage, MessageKey[]> = {
   today: ['help.today.1', 'help.today.2', 'help.today.3', 'help.today.4', 'help.today.5', 'help.today.6', 'help.today.7'],
   focus: ['help.focus.1', 'help.focus.2', 'help.focus.3', 'help.focus.4', 'help.focus.5'],
   sleep: ['help.sleep.1', 'help.sleep.2', 'help.sleep.3', 'help.sleep.4'],
+  journal: ['help.journal.1', 'help.journal.2', 'help.journal.3', 'help.journal.4'],
   stats: ['help.stats.1', 'help.stats.2', 'help.stats.3'],
   cat: ['help.cat.1', 'help.cat.2', 'help.cat.3', 'help.cat.4'],
 };

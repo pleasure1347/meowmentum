@@ -10,6 +10,7 @@ import { useFocus } from '../components/focus/FocusProvider';
 import { FocusSummaryRow } from '../components/focus/FocusSummaryRow';
 import { useSleepForm } from '../components/sleep/SleepFormProvider';
 import { SleepSummaryRow } from '../components/sleep/SleepSummaryRow';
+import { TodayMoodCard } from '../components/journal/TodayMoodCard';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
 import { HabitRow } from '../components/habit/HabitRow';
 import { PinnedHabitCard } from '../components/habit/PinnedHabitCard';
@@ -181,6 +182,7 @@ export function TodayPage() {
         <div className="flex flex-col gap-3 xl:col-start-2 xl:row-start-2">
           <SleepSummaryRow />
           <FocusSummaryRow />
+          <TodayMoodCard />
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import type { FocusSession } from '../domain/focus';
+import type { MoodLevel } from '../domain/journal';
 import type { Translate } from '../i18n';
 import { addDays, eachDay, toLocalNoon, weekdayIndex, type DateStr } from '../lib/dates';
 import type { HabitColor } from '../domain/habitColors';
@@ -7,6 +8,7 @@ import type { MeowmentumDB } from './db';
 import { checkIn } from './economyRepo';
 import { recordFocusSession } from './focusRepo';
 import { createHabit } from './habitsRepo';
+import { saveJournal } from './journalRepo';
 import { buyItem, saveOutfit } from './shopRepo';
 import { saveSleep } from './sleepRepo';
 
@@ -27,6 +29,10 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
+/** Mostly good days, a few low ones. */
+const MOOD_WEIGHTS: readonly MoodLevel[] = [2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5];
+const JOURNAL_LINES = ['demo.journal.1', 'demo.journal.2', 'demo.journal.3', 'demo.journal.4', 'demo.journal.5', 'demo.journal.6'] as const;
+
 const clock = (minutes: number) => {
   const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -43,6 +49,7 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
   const start = addDays(today, -DEMO_DAYS);
   const at = (d: DateStr, hour: number) => toLocalNoon(d).getTime() + (hour - 12) * 3_600_000;
   const chance = (p: number) => random() < p;
+  const moodRandom = seededRandom(20261217);
   const habit = (name: string, color: HabitColor, extra: { pinned?: boolean; focusGoal?: number } = {}) =>
     createHabit(
       db,
@@ -113,6 +120,14 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
       const pomodoros = weekend ? Math.floor(random() * 2.2) : Math.floor(random() * 4.6);
       for (let i = 0; i < pomodoros; i++) await focus(d, 9 + i * 1.5);
       if (chance(0.08)) await focus(d, 16, false);
+
+      // Moods for the last six weeks, now and then a few lines (today's is left to try).
+      // Its own random stream, so the rest of the demo stays the same as before.
+      if (d >= addDays(today, -42) && moodRandom() < 0.85) {
+        const mood = MOOD_WEIGHTS[Math.floor(moodRandom() * MOOD_WEIGHTS.length)] ?? 4;
+        const line = moodRandom() < 0.4 ? JOURNAL_LINES[Math.floor(moodRandom() * JOURNAL_LINES.length)] : undefined;
+        await saveJournal(db, { date: d, mood, text: line ? t(line) : '' }, d, at(d, 22));
+      }
     }
   });
 

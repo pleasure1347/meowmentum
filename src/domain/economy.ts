@@ -1,5 +1,6 @@
 import type { DateStr } from '../lib/dates';
 import { FOCUS_FISH, isFinished } from './focus';
+import { entryFish, type WalletJournal } from './journal';
 import { SLEEP_FISH } from './sleep';
 import type { CompletionSource, SyncFields } from './types';
 
@@ -26,6 +27,8 @@ export interface WalletSources {
   focusSessions: readonly { status: 'completed' | 'abandoned'; deletedAt: number | null }[];
   /** Milestones reached so far, each paying its fish (SPEC §9; derived, see `reachedMilestones`). */
   milestones: readonly { fish: number }[];
+  /** Mood and journal entries: today's mood +2, today's written journal +3 (SPEC §5b). */
+  journals?: readonly WalletJournal[];
 }
 
 export interface WalletCompletion {
@@ -42,7 +45,7 @@ export interface WalletCompletion {
  */
 export const completionEarns = (c: WalletCompletion): boolean => c.deletedAt === null && !(c.auto && c.source === 'backfill');
 
-export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions, milestones }: WalletSources): Wallet {
+export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions, milestones, journals = [] }: WalletSources): Wallet {
   const wallet: Wallet = { fish: completions.filter(completionEarns).length * HABIT_FISH, clovers: 0, cards: 0 };
   for (const c of checkIns) {
     if (c.deletedAt !== null) continue;
@@ -62,6 +65,7 @@ export function computeWallet({ checkIns, completions, ledger, sleeps, focusSess
     if (isFinished(s)) wallet.fish += FOCUS_FISH;
   }
   for (const m of milestones) wallet.fish += m.fish;
+  for (const j of journals) wallet.fish += entryFish(j);
   return wallet;
 }
 

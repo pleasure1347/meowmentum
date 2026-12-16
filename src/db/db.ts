@@ -1,6 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie';
 import type { LedgerEntry } from '../domain/economy';
 import type { FocusSession } from '../domain/focus';
+import type { JournalEntry } from '../domain/journal';
 import type { SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 
@@ -17,6 +18,7 @@ export class MeowmentumDB extends Dexie {
   declare ledger: EntityTable<LedgerEntry, 'id'>;
   declare sleep: EntityTable<SleepRecord, 'id'>;
   declare focusSessions: EntityTable<FocusSession, 'id'>;
+  declare journal: EntityTable<JournalEntry, 'id'>;
 
   // The database keeps the app's first name, so data saved before the rename stays.
   constructor(name = 'purrsist') {
@@ -65,6 +67,8 @@ export class MeowmentumDB extends Dexie {
             if (habit.reminder === undefined) habit.reminder = null;
           }),
       );
+    // Phase 11: one mood / journal entry per day.
+    this.version(6).stores({ journal: 'id, date, updatedAt' });
   }
 }
 
