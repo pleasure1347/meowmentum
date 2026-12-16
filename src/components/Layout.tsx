@@ -1,4 +1,4 @@
-import { Cat, ChartColumn, House, Moon, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
+import { Cat, ChartColumn, House, Moon, NotebookPen, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { useI18n, type MessageKey } from '../i18n';
@@ -18,6 +18,7 @@ const NAV: { to: string; label: MessageKey; icon: typeof House; end?: boolean; t
   { to: '/', label: 'nav.today', icon: House, end: true, tab: true },
   { to: '/focus', label: 'nav.focus', icon: Timer, tab: true },
   { to: '/sleep', label: 'nav.sleep', icon: Moon, tab: true },
+  { to: '/journal', label: 'nav.journal', icon: NotebookPen, tab: true },
   { to: '/stats', label: 'nav.stats', icon: ChartColumn, tab: true },
   { to: '/cat', label: 'nav.cat', icon: Cat, tab: true },
   { to: '/settings', label: 'nav.settings', icon: Settings },

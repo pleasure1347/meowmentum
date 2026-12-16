@@ -1,4 +1,7 @@
 import 'fake-indexeddb/auto';
+import { isJournalWritten } from '../domain/journal';
+import { en } from '../i18n/en';
+import { zh } from '../i18n/zh';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { translator } from '../i18n';
 import { addDays } from '../lib/dates';
@@ -55,5 +58,15 @@ describe('seedDemo', () => {
     const second = (await again.completions.toArray()).map((c) => c.id.replace(/^[^:]+/, ''));
     expect(second.sort()).toEqual(first.map((id) => id.replace(/^[^:]+/, '')).sort());
     await again.delete();
+  });
+});
+
+describe('demo journal lines', () => {
+  it('are long enough to count as written, in both languages', () => {
+    for (const dict of [zh, en] as Record<string, unknown>[]) {
+      const lines = Object.entries(dict).filter(([k]) => k.startsWith('demo.journal.'));
+      expect(lines.length).toBe(6);
+      for (const [, line] of lines) expect(isJournalWritten(String(line))).toBe(true);
+    }
   });
 });

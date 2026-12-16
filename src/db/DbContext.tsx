@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
 import type { FocusSession, FocusSettings } from '../domain/focus';
+import type { JournalEntry } from '../domain/journal';
 import type { Milestone } from '../domain/milestones';
 import type { ReminderSettings } from '../domain/reminders';
 import { sleepHabitTarget, type SleepGoal, type SleepRecord } from '../domain/sleep';
@@ -86,6 +87,12 @@ export function useSleepRecords(): SleepRecord[] | undefined {
     async () => (await db.sleep.orderBy('night').toArray()).filter((r) => r.deletedAt === null),
     [db],
   );
+}
+
+/** Live mood / journal entries, oldest day first. `undefined` while loading. */
+export function useJournal(): JournalEntry[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.journal.orderBy('date').toArray()).filter((e) => e.deletedAt === null), [db]);
 }
 
 /** The sleep goal (bedtime and length), defaults filled in. `undefined` while loading. */

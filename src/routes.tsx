@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { CatPage } from './pages/CatPage';
 import { FocusPage } from './pages/FocusPage';
 import { HabitDetailPage } from './pages/HabitDetailPage';
+import { JournalPage } from './pages/JournalPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SleepPage } from './pages/SleepPage';
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
       { path: 'habit/:id', element: <HabitDetailPage /> },
       { path: 'focus', element: <FocusPage /> },
       { path: 'sleep', element: <SleepPage /> },
+      { path: 'journal', element: <JournalPage /> },
       { path: 'stats', element: <StatsPage /> },
       { path: 'cat', element: <CatPage /> },
       { path: 'settings', element: <SettingsPage /> },

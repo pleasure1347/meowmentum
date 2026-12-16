@@ -22,7 +22,10 @@ export type DomainErrorCode =
   | 'sleep-goal'
   | 'focus-settings'
   | 'focus-goal'
-  | 'reminder-time';
+  | 'reminder-time'
+  | 'journal-date'
+  | 'journal-mood'
+  | 'journal-too-long';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {
