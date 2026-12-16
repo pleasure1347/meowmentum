@@ -1,3 +1,4 @@
+import { PageHelp } from '../components/guide/PageHelp';
 import { useMemo, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
@@ -41,7 +42,10 @@ export function StatsPage() {
   return (
     <>
       <header className="mb-6">
-        <h1 className="pixel pixel-36 text-ink">{t('nav.stats')}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="pixel pixel-36 text-ink">{t('nav.stats')}</h1>
+          <PageHelp page="stats" />
+        </div>
       </header>
 
       {active.length === 0 ? (

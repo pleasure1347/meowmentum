@@ -5,6 +5,7 @@ import { useReportError } from '../habit/useReportError';
 import { Clover } from '../pixel/Clover';
 import { Fish } from '../pixel/Fish';
 import { Button } from '../ui/Button';
+import { CountUp } from '../ui/CountUp';
 import { useToast } from '../ui/Toast';
 import { useCheckIns, useDb, useWallet } from '../../db/DbContext';
 import { buyCard, checkIn, fillCheckInGap } from '../../db/economyRepo';
@@ -202,7 +203,7 @@ function WalletRow({ wallet, onBuy }: { wallet: Wallet; onBuy: () => Promise<voi
   const block = buyCardBlock(wallet);
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-5 py-3 sm:px-6" aria-label={t('wallet.label')} role="group">
-      <WalletItem icon={<Fish scale={2} />} label={t('wallet.fish')} value={String(wallet.fish)} />
+      <WalletItem icon={<Fish scale={2} />} label={t('wallet.fish')} value={String(wallet.fish)} rolling={wallet.fish} />
       <WalletItem icon={<Clover scale={1} />} label={t('wallet.clovers')} value={String(wallet.clovers)} />
       <WalletItem
         icon={<Ticket size={16} className="text-accent" />}
@@ -231,12 +232,17 @@ function WalletRow({ wallet, onBuy }: { wallet: Wallet; onBuy: () => Promise<voi
   );
 }
 
-function WalletItem({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+/** `rolling`: animate the number when it changes (it settles within a second). */
+function WalletItem({ icon, label, value, rolling }: { icon: ReactNode; label: string; value: string; rolling?: number }) {
   return (
     <span className="flex items-center gap-2" title={label}>
       <span className="grid h-5 place-items-center">{icon}</span>
       <span className="sr-only">{label}</span>
-      <span className="pixel pixel-24 text-ink">{value}</span>
+      {rolling === undefined ? (
+        <span className="pixel pixel-24 text-ink">{value}</span>
+      ) : (
+        <CountUp value={rolling} className="pixel pixel-24 text-ink" />
+      )}
     </span>
   );
 }

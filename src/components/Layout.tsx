@@ -1,10 +1,13 @@
 import { Cat, ChartColumn, House, Moon, Settings, Timer, Volume2, VolumeX } from 'lucide-react';
-import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router';
+import { motion, useReducedMotion } from 'motion/react';
 import { useI18n, type MessageKey } from '../i18n';
 import { formatClock, remainingMs } from '../domain/focus';
 import { SoundToggle, useToggleAmbient } from './audio/SoundToggle';
 import { AutoBackupRunner } from './backup/AutoBackupRunner';
 import { DemoBanner } from './demo/DemoBanner';
+import { WelcomeTour } from './guide/WelcomeTour';
+import { InstallButton } from './install/InstallButton';
 import { ReminderWatcher } from './reminders/ReminderWatcher';
 import { MilestoneCelebration } from './celebrate/MilestoneCelebration';
 import { useFocus, useFocusNow } from './focus/FocusProvider';
@@ -76,6 +79,9 @@ function FocusTabLabel({ label }: { label: string }) {
 
 export function Layout() {
   const { t } = useI18n();
+  const wide = useMatches().some((m) => (m.handle as { wide?: boolean } | undefined)?.wide);
+  const { pathname } = useLocation();
+  const reduceMotion = useReducedMotion();
   return (
     <div className="min-h-dvh md:flex">
       {/* Desktop sidebar */}
@@ -91,14 +97,14 @@ export function Layout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                `nav-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   isActive ? 'bg-accent-soft text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon size={18} className={isActive ? 'text-accent' : undefined} />
+                  <Icon size={18} className={`nav-icon ${isActive ? 'text-accent' : ''}`} />
                   {t(label)}
                   {to === '/focus' ? <FocusClock className="ml-auto text-[12px] font-normal text-ink-2" /> : null}
                 </>
@@ -106,7 +112,8 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto border-t border-line pt-4">
+        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          <InstallButton variant="nav" />
           <SoundToggle />
         </div>
       </aside>
@@ -115,6 +122,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-page/85 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
         <Brand />
         <div className="flex items-center gap-1">
+          <InstallButton variant="icon" />
           <MobileSoundButton />
         <NavLink
           to="/settings"
@@ -129,9 +137,17 @@ export function Layout() {
       </header>
 
       <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-24 md:pt-10">
+        <div className={`mx-auto w-full max-w-2xl px-4 ${wide ? 'xl:max-w-5xl' : ''} pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-24 md:pt-10`}>
           <DemoBanner />
-          <Outlet />
+          {/* Each page fades in. It settles to no transform, so fixed-position children are unaffected. */}
+          <motion.div
+            key={pathname}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+          >
+            <Outlet />
+          </motion.div>
         </div>
       </main>
 
@@ -147,14 +163,14 @@ export function Layout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+                `nav-link flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
                   isActive ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon size={22} className={isActive ? 'text-accent' : undefined} />
+                  <Icon size={22} className={isActive ? 'nav-icon-active text-accent' : 'nav-icon'} />
                   {to === '/focus' ? <FocusTabLabel label={t(label)} /> : t(label)}
                 </>
               )}
@@ -164,6 +180,7 @@ export function Layout() {
       </nav>
 
       <MilestoneCelebration />
+      <WelcomeTour />
       <ReminderWatcher />
       <AutoBackupRunner />
       {/* A new page starts at its top (Back returns to where you were), not at the last page's scroll. */}

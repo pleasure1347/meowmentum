@@ -11,7 +11,9 @@ import {
   FolderOpen,
   MonitorDown,
   Moon,
+  Share2,
   ShieldCheck,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -52,6 +54,8 @@ import { useToday } from '../lib/today';
 import { IS_DEMO } from '../lib/demo';
 import { setPrivateMode, useHabitLabel, usePrivateMode } from '../lib/privacy';
 import { HabitName } from '../components/habit/HabitName';
+import { openTour } from '../components/guide/tour';
+import { InstallDialog } from '../components/install/InstallDialog';
 
 const LAST_EXPORT_KEY = 'purrsist.lastExportAt';
 
@@ -71,7 +75,24 @@ export function SettingsPage() {
 
   return (
     <>
-      <h1 className="pixel pixel-36 mb-8 text-ink">{t('settings.title')}</h1>
+      <h1 className="pixel pixel-36 text-ink">{t('settings.title')}</h1>
+      {/* A long page: jump straight to a section. */}
+      <nav aria-label={t('settings.jump')} className="-mx-1 mb-8 mt-4 flex flex-wrap gap-1.5">
+        {JUMPS.map(({ id, label }) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            onClick={(e) => {
+              // The router owns the address; just scroll.
+              e.preventDefault();
+              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] text-ink-2 transition hover:border-accent hover:text-ink"
+          >
+            {t(label)}
+          </a>
+        ))}
+      </nav>
       <div className="flex flex-col gap-8">
         <AppearanceSection />
         <PrivacySection />
@@ -88,6 +109,19 @@ export function SettingsPage() {
   );
 }
 
+const JUMPS: { id: string; label: MessageKey }[] = [
+  { id: 'appearance', label: 'settings.appearance' },
+  { id: 'privacy', label: 'settings.privacy' },
+  { id: 'reminders', label: 'settings.reminders' },
+  { id: 'sound', label: 'sound.title' },
+  { id: 'focus', label: 'nav.focus' },
+  { id: 'sleep', label: 'nav.sleep' },
+  { id: 'app', label: 'settings.app' },
+  { id: 'data', label: 'settings.data' },
+  { id: 'archived', label: 'settings.archived' },
+  { id: 'about', label: 'settings.about' },
+];
+
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20 md:scroll-mt-8">
@@ -101,7 +135,7 @@ function AppearanceSection() {
   const { t, locale, setLocale } = useI18n();
   const [theme, setTheme] = useTheme();
   return (
-    <Section title={t('settings.appearance')}>
+    <Section id="appearance" title={t('settings.appearance')}>
       <div className="flex flex-col gap-4">
         <SegmentedRow
           label={t('settings.theme')}
@@ -175,7 +209,7 @@ function PrivacySection() {
   const on = usePrivateMode();
   const ids = { label: useId(), help: useId() };
   return (
-    <Section title={t('settings.privacy')}>
+    <Section id="privacy" title={t('settings.privacy')}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <p id={ids.label} className="text-sm font-medium text-ink">
@@ -205,7 +239,7 @@ function ReminderSection() {
   const save = (patch: Partial<ReminderSettings>) => updateReminderSettings(db, patch).catch(reportError);
 
   return (
-    <Section title={t('settings.reminders')}>
+    <Section id="reminders" title={t('settings.reminders')}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <p id={ids.on} className="text-sm font-medium text-ink">
@@ -279,7 +313,7 @@ function SoundSection() {
   };
 
   return (
-    <Section title={t('sound.title')}>
+    <Section id="sound" title={t('sound.title')}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <p id={ids.sfx} className="text-sm font-medium text-ink">{t('sound.sfx')}</p>
@@ -692,10 +726,11 @@ function AppSection() {
   const install = useInstall();
   const offlineReady = useOfflineReady();
   const [standalone] = useState(isStandalone);
+  const [installOpen, setInstallOpen] = useState(false);
   const OfflineIcon = offlineReady ? CircleCheck : CircleDashed;
 
   return (
-    <Section title={t('settings.app')}>
+    <Section id="app" title={t('settings.app')}>
       {standalone ? (
         <p className="text-sm text-ink">{t('settings.installed')}</p>
       ) : (
@@ -711,6 +746,17 @@ function AppSection() {
           ) : null}
         </div>
       )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setInstallOpen(true)}>
+          <Share2 size={14} />
+          {t('install.settingsButton')}
+        </Button>
+        <Button size="sm" onClick={openTour} title={t('tour.replayHelp')}>
+          <Sparkles size={14} />
+          {t('tour.replay')}
+        </Button>
+      </div>
+      {installOpen ? <InstallDialog onClose={() => setInstallOpen(false)} /> : null}
       <p className="mt-4 flex items-start gap-2 rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] text-ink-2">
         <OfflineIcon size={16} className={`mt-0.5 shrink-0 ${offlineReady ? 'text-clover' : 'text-ink-3'}`} />
         {t(offlineReady ? 'settings.offlineReady' : 'settings.offlineNotReady')}
@@ -790,7 +836,7 @@ function DataSection() {
   };
 
   return (
-    <Section title={t('settings.data')}>
+    <Section id="data" title={t('settings.data')}>
       <p className="text-sm leading-relaxed text-ink-2">{t('settings.dataLocal')}</p>
 
       {persisted !== null ? (
@@ -953,7 +999,7 @@ function ArchivedSection({ habits }: { habits: Habit[] }) {
   const [deleting, setDeleting] = useState<Habit | null>(null);
 
   return (
-    <Section title={t('settings.archived')}>
+    <Section id="archived" title={t('settings.archived')}>
       {habits.length === 0 ? (
         <p className="text-sm text-ink-3">{t('settings.archivedEmpty')}</p>
       ) : (
@@ -1003,7 +1049,7 @@ function ArchivedSection({ habits }: { habits: Habit[] }) {
 function AboutSection() {
   const { t } = useI18n();
   return (
-    <Section title={t('settings.about')}>
+    <Section id="about" title={t('settings.about')}>
       <p className="text-sm text-ink">
         {t('app.name')} · <span className="text-ink-2">{t('settings.version', { v: __APP_VERSION__ })}</span>
       </p>

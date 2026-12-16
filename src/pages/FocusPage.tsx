@@ -1,3 +1,4 @@
+import { PageHelp } from '../components/guide/PageHelp';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { RangeFilter } from '../components/charts/RangeFilter';
@@ -59,7 +60,10 @@ export function FocusPage() {
             {t('focus.changeSettings')}
           </Link>
         </p>
-        <h1 className="pixel pixel-36 mt-1 text-ink">{t('nav.focus')}</h1>
+        <div className="mt-1 flex items-center gap-2">
+          <h1 className="pixel pixel-36 text-ink">{t('nav.focus')}</h1>
+          <PageHelp page="focus" />
+        </div>
       </header>
 
       <div className="flex flex-col gap-8">
