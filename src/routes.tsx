@@ -14,7 +14,8 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <Layout />,
     children: [
-      { index: true, element: <TodayPage /> },
+      // `wide`: the page uses a second column on big screens (see Layout).
+      { index: true, element: <TodayPage />, handle: { wide: true } },
       { path: 'habit/:id', element: <HabitDetailPage /> },
       { path: 'focus', element: <FocusPage /> },
       { path: 'sleep', element: <SleepPage /> },

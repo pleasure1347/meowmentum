@@ -1,3 +1,4 @@
+import { PageHelp } from '../components/guide/PageHelp';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Pencil, Ticket } from 'lucide-react';
 import { AchievementWall } from '../components/milestones/AchievementWall';
@@ -61,7 +62,10 @@ export function CatPage() {
   return (
     <>
       <header className="mb-6">
-        <h1 className="pixel pixel-36 text-ink">{t('nav.cat')}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="pixel pixel-36 text-ink">{t('nav.cat')}</h1>
+          <PageHelp page="cat" />
+        </div>
       </header>
 
       <section

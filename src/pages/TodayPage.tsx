@@ -1,3 +1,4 @@
+import { PageHelp } from '../components/guide/PageHelp';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react';
 import { GripVertical, Plus } from 'lucide-react';
@@ -17,6 +18,7 @@ import { useDayToggle } from '../components/habit/useDayToggle';
 import { useReportError } from '../components/habit/useReportError';
 import { Clover } from '../components/pixel/Clover';
 import { CatCompanion, catMood } from '../components/pixel/CatCompanion';
+import { PettableCat } from '../components/pixel/PettableCat';
 import { Button } from '../components/ui/Button';
 import {
   daysFor,
@@ -95,76 +97,92 @@ export function TodayPage() {
           <p className="text-[13px] text-ink-2">
             {t(greetingKey(new Date().getHours()))} · {fmt.weekdayLong(today)}
           </p>
-          <h1 className="pixel pixel-36 mt-1 text-ink">{t('nav.today')}</h1>
+          <div className="mt-1 flex items-center gap-2">
+            <h1 className="pixel pixel-36 text-ink">{t('nav.today')}</h1>
+            <PageHelp page="today" />
+          </div>
         </div>
         {active.length > 0 ? <TodayProgress done={done} total={active.length} /> : null}
       </header>
 
-      <div className="mb-4 flex flex-col gap-3">
-        <CheckInCard
-          companion={<CatCompanion mood={focusCatMood(focus.timer, focus.celebrating) ?? catMood(checkedIn, done, active.length)} />}
-          onCheckedIn={({ clover }) => {
-            playSfx(clover ? 'clover' : 'checkin');
-            resumePendingAutoplay();
-            // On a computer, ask about last night right after checking in (SPEC §5),
-            // once the reward animation has played, and after a milestone card if the
-            // check-in brought one.
-            const night = lastNight(today);
-            if (isDesktop() && !(sleepRecords ?? []).some((r) => r.night === night)) {
-              cancelSleepAsk.current();
-              let stopWaiting = () => {};
-              const timer = setTimeout(() => {
-                stopWaiting = whenNoDialogOpen(() => openSleepForm({ night, afterCheckIn: true }));
-              }, clover ? 2600 : 1200);
-              cancelSleepAsk.current = () => {
-                clearTimeout(timer);
-                stopWaiting();
-              };
+      {/* Phones and narrow windows: check-in, then the habits, then sleep and focus.
+          Big screens: the habits on the left, in view at once; the rest beside them. */}
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_auto_1fr] xl:gap-x-6 xl:gap-y-3">
+        <div className="xl:col-start-2 xl:row-start-1">
+          <CheckInCard
+            companion={
+              <PettableCat>
+                <CatCompanion mood={focusCatMood(focus.timer, focus.celebrating) ?? catMood(checkedIn, done, active.length)} />
+              </PettableCat>
             }
-          }}
-          onSpend={() => playSfx('coin')}
-        />
-        <SleepSummaryRow />
-        <FocusSummaryRow />
-      </div>
-
-      {active.length === 0 ? (
-        <EmptyState onAdd={() => setFormOpen(true)} />
-      ) : (
-        <div className="flex flex-col gap-4">
-          <AnimatePresence initial={false}>{allDone ? <AllDoneBanner key="all-done" /> : null}</AnimatePresence>
-
-          {pinned ? (
-            <PinnedHabitCard
-              habit={pinned}
-              days={daysFor(index, pinned.id)}
-              summary={summaries.get(pinned.id) ?? EMPTY_SUMMARY}
-              today={today}
-              onToggle={onToggle(pinned)}
-            />
-          ) : null}
-
-          {listed.length > 0 ? (
-            <HabitList
-              habits={listed}
-              pinnedId={pinned?.id ?? null}
-              index={index}
-              summaries={summaries}
-              today={today}
-              onToggle={onToggle}
-            />
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => setFormOpen(true)}
-            className="flex h-14 items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-sm font-medium text-ink-2 transition hover:border-accent hover:bg-accent-soft hover:text-ink"
-          >
-            <Plus size={18} />
-            {t('today.addHabit')}
-          </button>
+            onCheckedIn={({ clover }) => {
+              playSfx(clover ? 'clover' : 'checkin');
+              resumePendingAutoplay();
+              // On a computer, ask about last night right after checking in (SPEC §5),
+              // once the reward animation has played, and after a milestone card if the
+              // check-in brought one.
+              const night = lastNight(today);
+              if (isDesktop() && !(sleepRecords ?? []).some((r) => r.night === night)) {
+                cancelSleepAsk.current();
+                let stopWaiting = () => {};
+                const timer = setTimeout(() => {
+                  stopWaiting = whenNoDialogOpen(() => openSleepForm({ night, afterCheckIn: true }));
+                }, clover ? 2600 : 1200);
+                cancelSleepAsk.current = () => {
+                  clearTimeout(timer);
+                  stopWaiting();
+                };
+              }
+            }}
+            onSpend={() => playSfx('coin')}
+          />
         </div>
-      )}
+
+        <div className="xl:col-start-1 xl:row-span-3 xl:row-start-1">
+        {active.length === 0 ? (
+          <EmptyState onAdd={() => setFormOpen(true)} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <AnimatePresence initial={false}>{allDone ? <AllDoneBanner key="all-done" /> : null}</AnimatePresence>
+
+            {pinned ? (
+              <PinnedHabitCard
+                habit={pinned}
+                days={daysFor(index, pinned.id)}
+                summary={summaries.get(pinned.id) ?? EMPTY_SUMMARY}
+                today={today}
+                onToggle={onToggle(pinned)}
+              />
+            ) : null}
+
+            {listed.length > 0 ? (
+              <HabitList
+                habits={listed}
+                pinnedId={pinned?.id ?? null}
+                index={index}
+                summaries={summaries}
+                today={today}
+                onToggle={onToggle}
+              />
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setFormOpen(true)}
+              className="flex h-14 items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-sm font-medium text-ink-2 transition hover:border-accent hover:bg-accent-soft hover:text-ink"
+            >
+              <Plus size={18} />
+              {t('today.addHabit')}
+            </button>
+          </div>
+        )}
+        </div>
+
+        <div className="flex flex-col gap-3 xl:col-start-2 xl:row-start-2">
+          <SleepSummaryRow />
+          <FocusSummaryRow />
+        </div>
+      </div>
 
       {formOpen ? (
         <HabitFormModal defaultColor={nextHabitColor(active.map((h) => h.color))} onClose={() => setFormOpen(false)} />

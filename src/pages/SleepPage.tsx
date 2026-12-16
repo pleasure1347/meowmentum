@@ -1,3 +1,4 @@
+import { PageHelp } from '../components/guide/PageHelp';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Plus } from 'lucide-react';
@@ -53,7 +54,10 @@ export function SleepPage() {
               {t('sleepPage.changeGoal')}
             </Link>
           </p>
-          <h1 className="pixel pixel-36 mt-1 text-ink">{t('nav.sleep')}</h1>
+          <div className="mt-1 flex items-center gap-2">
+            <h1 className="pixel pixel-36 text-ink">{t('nav.sleep')}</h1>
+            <PageHelp page="sleep" />
+          </div>
         </div>
         {records.length > 0 ? (
           <Button variant="primary" onClick={recordNight}>

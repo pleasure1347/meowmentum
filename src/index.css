@@ -358,7 +358,40 @@ dialog.modal.celebrate {
   height: 60%;
   animation: eq-bar 0.9s steps(3) infinite;
 }
+/* Nav icons: a little wiggle on hover, a pop when a tab becomes the current one. */
+@keyframes nav-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-14deg) scale(1.1);
+  }
+  65% {
+    transform: rotate(9deg) scale(1.05);
+  }
+}
+.nav-link:hover .nav-icon {
+  animation: nav-wiggle 0.45s ease-out;
+}
+@keyframes nav-pop {
+  0% {
+    transform: scale(0.7) translateY(3px);
+  }
+  60% {
+    transform: scale(1.15) translateY(-2px);
+  }
+  100% {
+    transform: none;
+  }
+}
+.nav-icon-active {
+  animation: nav-pop 0.35s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .nav-link:hover .nav-icon,
+  .nav-icon-active,
   .eq-bar,
   .cat-breathe,
   .cat-wake,

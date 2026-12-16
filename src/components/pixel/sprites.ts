@@ -189,3 +189,19 @@ export const TOMATO_PALETTE: Record<string, string> = {
   g: '#5fb86b',
   d: '#3a7d44',
 };
+
+/** Pixel heart, 7×6: pops up when you pet the cat. o = outline, r = fill, h = highlight. */
+export const HEART = [
+  '.oo.oo.',
+  'ohrorro',
+  'orrrrro',
+  '.orrro.',
+  '..oro..',
+  '...o...',
+];
+
+export const HEART_PALETTE: Record<string, string> = {
+  o: '#7a1f3d',
+  r: '#f2607f',
+  h: '#ffc2d0',
+};

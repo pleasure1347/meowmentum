@@ -24,18 +24,18 @@ export function PinnedHabitCard({ habit, days, summary, today, onToggle }: Pinne
   const color = habitColorVar(habit.color);
 
   return (
-    <section className="relative rounded-3xl border border-line bg-surface p-5 sm:p-6">
+    <section className="relative rounded-3xl border border-line bg-surface px-5 py-4 sm:px-6">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
         <div className="absolute -right-20 -top-24 size-64 rounded-full opacity-20 blur-3xl" style={{ background: color }} />
       </div>
       <div className="relative flex items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[13px] text-ink-2">{t('pinned.label')}</p>
-          <p className="mt-2 flex items-baseline gap-2" aria-live="polite">
+          <p className="mt-1 flex items-baseline gap-2" aria-live="polite">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={summary.current}
-                className="pixel pixel-72 text-ink"
+                className="pixel pixel-48 text-ink"
                 initial={reduceMotion ? false : { y: 18, opacity: 0, scale: 0.9 }}
                 animate={{ y: 0, opacity: 1, scale: 1 }}
                 exit={{ y: -18, opacity: 0 }}
@@ -46,7 +46,7 @@ export function PinnedHabitCard({ habit, days, summary, today, onToggle }: Pinne
             </AnimatePresence>
             <span className="pixel pixel-24 text-ink-2">{t('pinned.unit', { n: summary.current })}</span>
           </p>
-          <Link to={`/habit/${habit.id}`} className="mt-4 flex min-w-0 items-center gap-2 rounded-md font-medium text-ink">
+          <Link to={`/habit/${habit.id}`} className="mt-2 flex min-w-0 items-center gap-2 rounded-md font-medium text-ink">
             <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
             <HabitName habit={habit} className="truncate" />
           </Link>
