@@ -69,6 +69,17 @@ export class MeowmentumDB extends Dexie {
       );
     // Phase 11: one mood / journal entry per day.
     this.version(6).stores({ journal: 'id, date, updatedAt' });
+    // Feelings (tags) on journal entries.
+    this.version(7)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('journal')
+          .toCollection()
+          .modify((entry: { tags?: unknown }) => {
+            if (!Array.isArray(entry.tags)) entry.tags = [];
+          }),
+      );
   }
 }
 

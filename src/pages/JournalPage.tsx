@@ -4,6 +4,7 @@ import { PageHelp } from '../components/guide/PageHelp';
 import { MoodCalendar } from '../components/journal/MoodCalendar';
 import { MoodFace } from '../components/journal/MoodFace';
 import { MoodPicker } from '../components/journal/MoodPicker';
+import { TagChips, TagPicker } from '../components/journal/TagPicker';
 import { useJournalSave } from '../components/journal/useJournalSave';
 import { Fish } from '../components/pixel/Fish';
 import { Button, IconButton } from '../components/ui/Button';
@@ -21,6 +22,7 @@ import {
   moodPays,
   type JournalEntry,
   type MoodLevel,
+  type MoodTag,
 } from '../domain/journal';
 import { useI18n } from '../i18n';
 import { addDays, firstOfMonth, type DateStr } from '../lib/dates';
@@ -31,12 +33,20 @@ interface Draft {
   date: DateStr;
   mood: MoodLevel | null;
   text: string;
+  tags: MoodTag[];
 }
 
-const draftFor = (date: DateStr, entry: JournalEntry | undefined): Draft => ({ date, mood: entry?.mood ?? null, text: entry?.text ?? '' });
+const draftFor = (date: DateStr, entry: JournalEntry | undefined): Draft => ({
+  date,
+  mood: entry?.mood ?? null,
+  text: entry?.text ?? '',
+  tags: entry?.tags ?? [],
+});
 
 const isDirty = (draft: Draft, entry: JournalEntry | undefined) =>
-  draft.mood !== (entry?.mood ?? null) || draft.text.trim() !== (entry?.text ?? '');
+  draft.mood !== (entry?.mood ?? null) ||
+  draft.text.trim() !== (entry?.text ?? '') ||
+  draft.tags.join() !== (entry?.tags ?? []).join();
 
 export function JournalPage() {
   const entries = useJournal();
@@ -131,6 +141,11 @@ function Journal({ entries }: { entries: JournalEntry[] }) {
           </div>
           <MoodPicker value={draft.mood} allowClear onChange={(mood) => setDraft({ ...draft, mood })} />
 
+          <h3 className="mb-1.5 mt-4 text-[13px] font-medium text-ink-2">
+            {t('journal.tagsTitle')} <span className="font-normal text-ink-3">{t('journal.tagsHint')}</span>
+          </h3>
+          <TagPicker value={draft.tags} onChange={(tags) => setDraft({ ...draft, tags })} />
+
           <div className="mb-1.5 mt-5 flex items-center justify-between">
             <label htmlFor="journal-text" className="text-[13px] font-medium text-ink-2">
               {t('journal.textTitle')}
@@ -203,6 +218,7 @@ function Journal({ entries }: { entries: JournalEntry[] }) {
                       <span className="mt-0.5 line-clamp-2 block text-[13px] text-ink-2">
                         {e.text ? (privateMode ? MASK : e.text) : t('journal.moodOnly')}
                       </span>
+                      <TagChips tags={e.tags} />
                     </span>
                   </button>
                 </li>
@@ -219,7 +235,7 @@ function Journal({ entries }: { entries: JournalEntry[] }) {
           confirmLabel={t('journal.delete')}
           tone="danger"
           onConfirm={async () => {
-            await save({ date: draft.date, mood: null, text: '' });
+            await save({ date: draft.date, mood: null, text: '', tags: [] });
             setDraft(draftFor(draft.date, undefined));
           }}
           onClose={() => setConfirmDelete(false)}

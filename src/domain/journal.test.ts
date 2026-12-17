@@ -115,3 +115,15 @@ describe('summaries', () => {
     expect(journalStreak(new Set(['2026-12-15']), TODAY)).toBe(0);
   });
 });
+
+describe('feelings (tags)', () => {
+  it('keeps known tags once, in list order, and pays no fish of their own', () => {
+    const entry = save(undefined, { date: TODAY, tags: ['tired', 'happy', 'tired'] });
+    expect(entry.tags).toEqual(['happy', 'tired']);
+    expect(entryFish(entry)).toBe(0);
+  });
+
+  it('rejects unknown tags', () => {
+    expect(validateJournal({ date: TODAY, mood: null, text: '', tags: ['nope' as never] }, TODAY)).toBe('journal-tag');
+  });
+});
