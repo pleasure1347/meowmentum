@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { IS_DESKTOP_APP } from './desktop';
 
 /** Chromium's install prompt event (not in lib.dom). */
 interface BeforeInstallPromptEvent extends Event {
@@ -43,9 +44,10 @@ export function useInstall(): (() => Promise<void>) | null {
   };
 }
 
-/** True inside the installed app window (desktop app or home-screen app). */
+/** True inside the installed app window (the Windows app, an installed browser app, or a home-screen app). */
 export function isStandalone(): boolean {
   return (
+    IS_DESKTOP_APP ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
@@ -53,8 +55,10 @@ export function isStandalone(): boolean {
 
 /** True once a service worker is active here, i.e. the app shell is cached for offline use. */
 export function useOfflineReady(): boolean {
-  const [ready, setReady] = useState(false);
+  // The Windows app carries every file with it.
+  const [ready, setReady] = useState(IS_DESKTOP_APP);
   useEffect(() => {
+    if (IS_DESKTOP_APP) return;
     let alive = true;
     void navigator.serviceWorker?.ready.then(() => {
       if (alive) setReady(true);

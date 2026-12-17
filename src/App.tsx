@@ -4,6 +4,7 @@ import { AppProviders } from './AppProviders';
 import { AppUpdates } from './components/AppUpdates';
 import { MeowmentumDB } from './db/db';
 import { DEMO_DB_NAME, IS_DEMO } from './lib/demo';
+import { IS_DESKTOP_APP } from './lib/desktop';
 import { routes } from './routes';
 
 /** The real database, or in a demo tab a separate one with made-up data. */
@@ -14,7 +15,8 @@ export function App() {
   return (
     <AppProviders db={db}>
       <RouterProvider router={router} />
-      <AppUpdates />
+      {/* The Windows app updates by installer, not by service worker. */}
+      {IS_DESKTOP_APP ? null : <AppUpdates />}
     </AppProviders>
   );
 }
