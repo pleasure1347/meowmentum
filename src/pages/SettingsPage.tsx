@@ -49,6 +49,7 @@ import type { Habit } from '../domain/types';
 import { useI18n, type Locale, type MessageKey } from '../i18n';
 import { notifyState, requestNotify, type NotifyState } from '../lib/notify';
 import { isStandalone, useInstall, useOfflineReady } from '../lib/pwa';
+import { desktop, IS_DESKTOP_APP } from '../lib/desktop';
 import { useTheme } from '../lib/theme';
 import { useToday } from '../lib/today';
 import { IS_DEMO } from '../lib/demo';
@@ -761,7 +762,8 @@ function AppSection() {
         <OfflineIcon size={16} className={`mt-0.5 shrink-0 ${offlineReady ? 'text-clover' : 'text-ink-3'}`} />
         {t(offlineReady ? 'settings.offlineReady' : 'settings.offlineNotReady')}
       </p>
-      {/* Browsers don't let a web app register itself to start at login, so these are steps to follow (SPEC §11). */}
+      {IS_DESKTOP_APP ? <OpenAtLoginSwitch /> : (
+      /* Browsers don't let a web app register itself to start at login, so these are steps to follow (SPEC §11). */
       <details className="group mt-4 rounded-xl border border-line px-3.5 py-3">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-ink">
           {t('autostart.title')}
@@ -780,7 +782,39 @@ function AppSection() {
           <li>{t('autostart.any3')}</li>
         </ol>
       </details>
+      )}
     </Section>
+  );
+}
+
+/** In the Windows app, starting at login is a real switch. */
+function OpenAtLoginSwitch() {
+  const { t } = useI18n();
+  const reportError = useReportError();
+  const ids = { label: useId(), help: useId() };
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void desktop?.getOpenAtLogin().then(setOn, reportError);
+  }, [reportError]);
+  return (
+    <div className="mt-4 flex items-start justify-between gap-4 rounded-xl border border-line px-3.5 py-3">
+      <div>
+        <p id={ids.label} className="text-sm font-medium text-ink">
+          {t('autostart.desktopLabel')}
+        </p>
+        <p id={ids.help} className="mt-0.5 text-[13px] leading-relaxed text-ink-3">
+          {t('autostart.desktopHelp')}
+        </p>
+      </div>
+      {on === null ? null : (
+        <Switch
+          checked={on}
+          onChange={(next) => void desktop?.setOpenAtLogin(next).then(setOn, reportError)}
+          labelledBy={ids.label}
+          describedBy={ids.help}
+        />
+      )}
+    </div>
   );
 }
 
@@ -837,9 +871,10 @@ function DataSection() {
 
   return (
     <Section id="data" title={t('settings.data')}>
-      <p className="text-sm leading-relaxed text-ink-2">{t('settings.dataLocal')}</p>
+      <p className="text-sm leading-relaxed text-ink-2">{t(IS_DESKTOP_APP ? 'settings.dataDesktop' : 'settings.dataLocal')}</p>
 
-      {persisted !== null ? (
+      {/* The Windows app keeps its data in its own folder; nothing clears it, so the browser's persist switch doesn't apply. */}
+      {persisted !== null && !IS_DESKTOP_APP ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
           <p className="flex items-start gap-2 text-[13px] text-ink-2">
             <ShieldCheck size={16} className={`mt-0.5 shrink-0 ${persisted ? 'text-clover' : 'text-ink-3'}`} />

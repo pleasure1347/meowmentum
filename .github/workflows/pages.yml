@@ -26,6 +26,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        env:
+          # The website doesn't need Electron's runtime (only the Windows app build does).
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm test
       # The site lives at https://<user>.github.io/<repo>/.
       - run: npm run build

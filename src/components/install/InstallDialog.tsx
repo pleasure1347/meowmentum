@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Copy, MonitorDown } from 'lucide-react';
+import { Copy, Download, MonitorDown } from 'lucide-react';
 import { useI18n, type MessageKey } from '../../i18n';
 import { currentInstallPlatform, type InstallPlatform } from '../../lib/device';
+import { DESKTOP_DOWNLOAD_URL, IS_DESKTOP_APP, PUBLIC_SITE_URL } from '../../lib/desktop';
 import { useInstall } from '../../lib/pwa';
 import { useReportError } from '../habit/useReportError';
 import { Button } from '../ui/Button';
@@ -16,8 +17,10 @@ const STEPS: Record<InstallPlatform, MessageKey[]> = {
   firefox: ['install.firefox.1', 'install.firefox.2'],
 };
 
-/** The address to share: the app's start page, never the demo. */
-export const appAddress = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
+/** The address to share: the app's start page, never the demo (from the Windows app, the public website). */
+export const appAddress = () => (IS_DESKTOP_APP ? PUBLIC_SITE_URL : `${window.location.origin}${import.meta.env.BASE_URL}`);
+
+const onWindows = () => /Windows/i.test(navigator.userAgent);
 
 /**
  * How to install the app here, and how to pass it on: anyone can open the
@@ -42,9 +45,13 @@ export function InstallDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title={t('install.title')} onClose={onClose}>
-      <p className="text-sm leading-relaxed text-ink-2">{t('install.intro')}</p>
+      {IS_DESKTOP_APP ? (
+        <p className="text-sm leading-relaxed text-ink-2">{t('install.desktopIntro')}</p>
+      ) : (
+        <p className="text-sm leading-relaxed text-ink-2">{t('install.intro')}</p>
+      )}
 
-      {install ? (
+      {IS_DESKTOP_APP ? null : install ? (
         <Button
           variant="primary"
           className="mt-4"
@@ -65,6 +72,22 @@ export function InstallDialog({ onClose }: { onClose: () => void }) {
           </ol>
         </>
       )}
+
+      {!IS_DESKTOP_APP && onWindows() ? (
+        <div className="mt-4 rounded-xl border border-line px-3.5 py-3">
+          <h3 className="text-[13px] font-medium text-ink">{t('install.windowsTitle')}</h3>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{t('install.windowsBody')}</p>
+          <a
+            href={DESKTOP_DOWNLOAD_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-[13px] text-ink transition hover:border-line-strong hover:bg-surface-3"
+          >
+            <Download size={14} />
+            {t('install.windowsLink')}
+          </a>
+        </div>
+      ) : null}
 
       <p className="mt-4 rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] leading-relaxed text-ink-2">{t('install.privacy')}</p>
 

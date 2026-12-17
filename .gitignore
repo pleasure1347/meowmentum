@@ -25,3 +25,6 @@ Thumbs.db
 
 # Session handoff notes (local only)
 HANDOFF.md
+
+# Windows app build output
+release/

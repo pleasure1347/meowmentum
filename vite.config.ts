@@ -81,5 +81,8 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     // Whole-page UI tests can take a few seconds each when every file runs at once.
     testTimeout: 20_000,
+    // A few UI tests check what happens a second or so after a click (e.g. the sleep
+    // question waiting behind a milestone card); with every core busy, renders lag past that.
+    maxWorkers: '50%',
   },
 });
