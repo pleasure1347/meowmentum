@@ -83,3 +83,16 @@ describe('journal backup', () => {
     expect(parseBackup({ app: 'purrsist', schemaVersion: 5, exportedAt: 'x', data: { habits: [], completions: [] } }).data.journal).toEqual([]);
   });
 });
+
+describe('feelings', () => {
+  it('a day with only feelings is kept, and picking a mood keeps them', async () => {
+    await saveJournal(db, { date: TODAY, mood: null, text: '', tags: ['tired'] }, TODAY);
+    await saveMood(db, TODAY, 2, TODAY);
+    expect(await db.journal.get(TODAY)).toMatchObject({ mood: 2, tags: ['tired'] });
+  });
+
+  it('old v6 backups without tags import with none', () => {
+    const entry = { id: TODAY, date: TODAY, mood: 3, moodSource: 'on-time', text: '', textSource: null, createdAt: 1, updatedAt: 1, deletedAt: null };
+    expect(parseBackup({ app: 'purrsist', schemaVersion: 6, exportedAt: 'x', data: { habits: [], completions: [], journal: [entry] } }).data.journal[0]?.tags).toEqual([]);
+  });
+});

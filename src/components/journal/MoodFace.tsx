@@ -28,12 +28,17 @@ const FACES: Record<MoodLevel, [number, number, string][]> = {
   5: [[3, 2, 'e'], [3, 7, 'e'], [4, 1, 'e'], [4, 3, 'e'], [4, 6, 'e'], [4, 8, 'e'], [5, 1, 'c'], [5, 8, 'c'], [5, 3, 'm'], [5, 6, 'm'], [6, 4, 'm'], [6, 5, 'm']],
 };
 
+/**
+ * Mood is ordered, so its colors diverge: blue for low days, a neutral gray
+ * for okay, coral to pink-red for good days. Checked for colorblind and normal-vision
+ * separation on both themes; a face or name always sits beside the color.
+ */
 export const MOOD_COLORS: Record<MoodLevel, string> = {
-  1: '#9fa9c9',
-  2: '#9cc4ea',
-  3: '#f2d27e',
-  4: '#9fd69a',
-  5: '#ffb0c4',
+  1: '#2f5fd0',
+  2: '#7fb0ff',
+  3: '#7a7682',
+  4: '#f7a07f',
+  5: '#e2507a',
 };
 
 function faceRows(level: MoodLevel): string[] {

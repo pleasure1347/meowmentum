@@ -6,6 +6,28 @@ import type { SyncFields } from './types';
 export type MoodLevel = 1 | 2 | 3 | 4 | 5;
 export const MOOD_LEVELS: readonly MoodLevel[] = [1, 2, 3, 4, 5];
 
+/** Feelings that can go with a mood (any number, none needed). A fixed list, so stats can group them. */
+export const MOOD_TAGS = [
+  'happy',
+  'calm',
+  'grateful',
+  'excited',
+  'productive',
+  'tired',
+  'stressed',
+  'anxious',
+  'sad',
+  'angry',
+  'lonely',
+  'unwell',
+] as const;
+export type MoodTag = (typeof MOOD_TAGS)[number];
+
+export const isMoodTag = (value: unknown): value is MoodTag => MOOD_TAGS.includes(value as MoodTag);
+
+/** Known tags only, each once, in list order. */
+export const normalizeTags = (tags: readonly unknown[]): MoodTag[] => MOOD_TAGS.filter((tag) => tags.includes(tag));
+
 /** `on-time`: written on the day itself (pays fish); `backfill`: an older day (free, no fish). */
 export type EntrySource = 'on-time' | 'backfill';
 
@@ -23,6 +45,8 @@ export interface JournalEntry extends SyncFields {
   text: string;
   /** Set while the text counts as finished: when it first did. */
   textSource: EntrySource | null;
+  /** Feelings picked for the day; no fish of their own. */
+  tags: MoodTag[];
 }
 
 export const MOOD_FISH = 2;
@@ -44,12 +68,15 @@ export interface JournalInput {
   date: DateStr;
   mood: MoodLevel | null;
   text: string;
+  /** Leave out for none. */
+  tags?: readonly MoodTag[];
 }
 
 export function validateJournal(input: JournalInput, today: DateStr): DomainErrorCode | null {
   if (!isDateStr(input.date) || input.date > today) return 'journal-date';
   if (input.mood !== null && !isMoodLevel(input.mood)) return 'journal-mood';
   if ([...input.text].length > JOURNAL_MAX_CHARS) return 'journal-too-long';
+  if (input.tags && !input.tags.every(isMoodTag)) return 'journal-tag';
   return null;
 }
 
@@ -71,6 +98,7 @@ export function nextJournalEntry(existing: JournalEntry | undefined, input: Jour
     moodSource,
     text,
     textSource,
+    tags: normalizeTags(input.tags ?? []),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     deletedAt: null,
@@ -86,8 +114,9 @@ export const journalPays = (e: WalletJournal): boolean =>
 /** Fish an entry is worth right now: +2 for today's mood, +3 for today's written journal. */
 export const entryFish = (e: WalletJournal): number => (moodPays(e) ? MOOD_FISH : 0) + (journalPays(e) ? JOURNAL_FISH : 0);
 
-/** Whether the entry holds anything worth keeping (a mood or any text). */
-export const hasContent = (e: Pick<JournalEntry, 'mood' | 'text'>): boolean => e.mood !== null || e.text.trim() !== '';
+/** Whether the entry holds anything worth keeping (a mood, a feeling or any text). */
+export const hasContent = (e: Pick<JournalEntry, 'mood' | 'text' | 'tags'>): boolean =>
+  e.mood !== null || e.tags.length > 0 || e.text.trim() !== '';
 
 /** How many days of a month had each mood (index 0 = mood 1). */
 export function moodCounts(entries: readonly Pick<JournalEntry, 'date' | 'mood'>[], month: string): number[] {

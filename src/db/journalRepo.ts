@@ -50,8 +50,8 @@ export async function saveJournal(db: MeowmentumDB, input: JournalInput, today: 
 export async function saveMood(db: MeowmentumDB, date: DateStr, mood: JournalInput['mood'], today: DateStr, now = Date.now()) {
   return db.transaction('rw', db.journal, async () => {
     const existing = await db.journal.get(date);
-    const text = isAlive(existing) ? existing.text : '';
-    return saveJournal(db, { date, mood, text }, today, now);
+    const keep = isAlive(existing) ? existing : null;
+    return saveJournal(db, { date, mood, text: keep?.text ?? '', tags: keep?.tags ?? [] }, today, now);
   });
 }
 

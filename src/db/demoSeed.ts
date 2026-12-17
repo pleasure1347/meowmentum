@@ -1,5 +1,5 @@
 import type { FocusSession } from '../domain/focus';
-import type { MoodLevel } from '../domain/journal';
+import type { MoodLevel, MoodTag } from '../domain/journal';
 import type { Translate } from '../i18n';
 import { addDays, eachDay, toLocalNoon, weekdayIndex, type DateStr } from '../lib/dates';
 import type { HabitColor } from '../domain/habitColors';
@@ -31,6 +31,14 @@ export function seededRandom(seed: number): () => number {
 
 /** Mostly good days, a few low ones. */
 const MOOD_WEIGHTS: readonly MoodLevel[] = [2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5];
+/** Feelings that fit each mood, for the made-up days. */
+const DEMO_TAGS: Record<MoodLevel, readonly MoodTag[]> = {
+  1: ['tired', 'sad', 'unwell'],
+  2: ['tired', 'stressed', 'anxious'],
+  3: ['tired', 'calm', 'productive'],
+  4: ['calm', 'productive', 'grateful'],
+  5: ['happy', 'excited', 'grateful'],
+};
 const JOURNAL_LINES = ['demo.journal.1', 'demo.journal.2', 'demo.journal.3', 'demo.journal.4', 'demo.journal.5', 'demo.journal.6'] as const;
 
 const clock = (minutes: number) => {
@@ -126,7 +134,9 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
       if (d >= addDays(today, -42) && moodRandom() < 0.85) {
         const mood = MOOD_WEIGHTS[Math.floor(moodRandom() * MOOD_WEIGHTS.length)] ?? 4;
         const line = moodRandom() < 0.4 ? JOURNAL_LINES[Math.floor(moodRandom() * JOURNAL_LINES.length)] : undefined;
-        await saveJournal(db, { date: d, mood, text: line ? t(line) : '' }, d, at(d, 22));
+        const pool = DEMO_TAGS[mood];
+        const tags = [pool[Math.floor(moodRandom() * pool.length)], moodRandom() < 0.4 ? pool[Math.floor(moodRandom() * pool.length)] : undefined];
+        await saveJournal(db, { date: d, mood, text: line ? t(line) : '', tags: tags.filter((x): x is MoodTag => x !== undefined) }, d, at(d, 22));
       }
     }
   });

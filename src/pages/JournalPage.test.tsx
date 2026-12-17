@@ -112,4 +112,31 @@ describe('Mood and journal', () => {
     await waitFor(async () => expect((await app.db.journal.get(today))?.deletedAt).not.toBeNull());
     expect(await fish(app)).toBe(0);
   });
+
+  it('saves feelings with the day', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/journal');
+    db = app.db;
+    const today = toDateStr(new Date());
+    const feelings = await screen.findByRole('group', { name: '感觉' });
+    await user.click(within(feelings).getByRole('button', { name: '焦虑' }));
+    await user.click(within(feelings).getByRole('button', { name: '累' }));
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(async () => expect((await app.db.journal.get(today))?.tags).toEqual(['tired', 'anxious']));
+    expect(await fish(app)).toBe(0);
+  });
+
+  it('shows mood charts on the Stats page', async () => {
+    const today = toDateStr(new Date());
+    const app = renderApp('/stats');
+    db = app.db;
+    for (let i = 0; i < 4; i++) {
+      await saveJournal(app.db, { date: addDays(today, -i), mood: i % 2 ? 2 : 4, text: '', tags: ['tired'] }, today);
+    }
+    const section = await screen.findByRole('region', { name: '心情' });
+    expect((await within(section).findAllByText('3.0')).length).toBeGreaterThan(0);
+    expect(within(section).getByRole('figure', { name: '心情变化' })).toBeTruthy();
+    expect(within(section).getByRole('figure', { name: '常见的感觉' })).toBeTruthy();
+    expect(within(section).getAllByText('累').length).toBeGreaterThan(0);
+  });
 });

@@ -2,7 +2,7 @@ import { isDateStr } from '../lib/dates';
 import { isHabitColor } from '../domain/habitColors';
 import type { LedgerEntry } from '../domain/economy';
 import { isFocusGoal, type FocusSession } from '../domain/focus';
-import { isMoodLevel, type JournalEntry } from '../domain/journal';
+import { isMoodLevel, isMoodTag, type JournalEntry } from '../domain/journal';
 import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 import type { MeowmentumDB } from './db';
@@ -12,10 +12,10 @@ export const BACKUP_APP = 'purrsist';
 /**
  * v2 (phase 3) adds check-ins and the ledger; v3 (phase 4) adds sleep records
  * and `habit.autoCheck`; v4 (phase 5) adds focus sessions and
- * `habit.focusGoal`; v6 (phase 11) adds mood / journal entries. Older files
- * import with those empty / null.
+ * `habit.focusGoal`; v6 (phase 11) adds mood / journal entries; v7 adds
+ * their feelings (tags). Older files import with those empty / null.
  */
-export const BACKUP_SCHEMA_VERSION = 6;
+export const BACKUP_SCHEMA_VERSION = 7;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -178,6 +178,7 @@ function isJournalEntry(r: unknown): r is JournalEntry {
     (r.moodSource === null || isEntrySource(r.moodSource)) &&
     isStr(r.text) &&
     (r.textSource === null || isEntrySource(r.textSource)) &&
+    (r.tags === undefined || (Array.isArray(r.tags) && r.tags.every(isMoodTag))) &&
     isSync(r)
   );
 }
@@ -227,7 +228,7 @@ export function parseBackup(raw: unknown): BackupFile {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,
     exportedAt: raw.exportedAt,
-    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal },
+    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })) },
   };
 }
 

@@ -19,7 +19,7 @@ const ITEMS: Record<HelpPage, MessageKey[]> = {
   focus: ['help.focus.1', 'help.focus.2', 'help.focus.3', 'help.focus.4', 'help.focus.5'],
   sleep: ['help.sleep.1', 'help.sleep.2', 'help.sleep.3', 'help.sleep.4'],
   journal: ['help.journal.1', 'help.journal.2', 'help.journal.3', 'help.journal.4'],
-  stats: ['help.stats.1', 'help.stats.2', 'help.stats.3'],
+  stats: ['help.stats.1', 'help.stats.2', 'help.stats.3', 'help.stats.4'],
   cat: ['help.cat.1', 'help.cat.2', 'help.cat.3', 'help.cat.4'],
 };
 

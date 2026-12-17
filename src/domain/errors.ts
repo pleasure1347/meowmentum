@@ -25,7 +25,8 @@ export type DomainErrorCode =
   | 'reminder-time'
   | 'journal-date'
   | 'journal-mood'
-  | 'journal-too-long';
+  | 'journal-too-long'
+  | 'journal-tag';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {
