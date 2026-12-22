@@ -1,0 +1,26 @@
+// The Discord focus room's server (SPEC §14, phase 13). Deploy: npm run room:deploy
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "meowmentum-focus",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../dist-activity",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "FocusRoom" },
+      { "name": "WALLET", "class_name": "FishWallet" }
+    ]
+  },
+  // SQLite-backed Durable Objects: the kind the Workers Free plan allows.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FocusRoom", "FishWallet"] }],
+  "vars": {
+    // The Discord application id (public). The client secret is a Cloudflare secret, never here.
+    "DISCORD_CLIENT_ID": ""
+  },
+  "observability": { "enabled": true }
+}

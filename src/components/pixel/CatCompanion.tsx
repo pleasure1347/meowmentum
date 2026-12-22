@@ -98,9 +98,14 @@ const LABEL = {
  * coat and accessories chosen on the cat page (or `look`, for previews).
  */
 export function CatCompanion({ mood, scale = 4, look }: { mood: CatMood; scale?: number; look?: Look }) {
-  const { t } = useI18n();
   const shop = useShop();
   const shown = look ?? (shop ? { cat: shop.outfit.cat, wear: shop.outfit.wear } : PLAIN_LOOK);
+  return <CatFigure mood={mood} scale={scale} look={shown} />;
+}
+
+/** The cat itself, in a given look; needs no database (the Discord focus room uses it too). */
+export function CatFigure({ mood, scale = 4, look: shown = PLAIN_LOOK }: { mood: CatMood; scale?: number; look?: Look }) {
+  const { t } = useI18n();
   const reduceMotion = useReducedMotion() ?? false;
   const previous = useRef(mood);
   const [waking, setWaking] = useState(false);

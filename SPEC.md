@@ -201,6 +201,30 @@
         - README 顶部放 4MB 的精选 GIF（`docs/demo.gif`）
         - MP4 太大不进仓库，由用户上传到 Release 或作品集
 13. **Discord 专注室和介绍页**（2026-12-17 用户提议，接受代价，「之后研究研究」；开工前先查 Discord 最新官方文档）：不把整个习惯打卡搬进 Discord，只做一个 Discord Activity「一起专注」：语音频道里大家看同一个番茄倒计时、小猫陪着、lofi、做完各自拿小鱼干。需要一个小后端（Discord 登录换 token、实时同步倒计时），打算用免费额度的平台（比如 Cloudflare）。同时把网站首页做成介绍页：打开应用 / 看演示 / 加到 Discord；域名可选
+    - 研究结果（2026-12-17，Discord 和 Cloudflare 官方文档）：
+      - Activity 是 Discord 里一个 iframe 网页，地址是 `<应用 ID>.discordsays.com`，所有请求都走 Discord 代理（URL Mapping：`/` 指向我们的服务器，不写 https://）；CSP 只放行 discord.com/api 和 cdn.discordapp.com 的头像等，其他外部请求都会被挡，所以页面、字体、声音、WebSocket 都放在同一个后端；支持 WebSocket
+      - 登录：`DiscordSDK(应用 ID)` → `ready()` → `commands.authorize`（scope 只要 `identify`）拿 code → 后端用 Client Secret 到 `https://discord.com/api/oauth2/token` 换 access_token → `commands.authenticate`。Redirect 填占位 `https://127.0.0.1`。Client Secret 只放 Cloudflare 的 secret，永远不进代码
+      - 共享房间用 `discordSdk.instanceId`（同一频道一起开的人相同，大家都离开后作废）
+      - 还没公开的 Activity 只有自己和开发团队成员能开；Developer Portal → Activities → Settings 勾「Enable Activities」，可勾 iOS / Android
+      - 后端：Cloudflare Workers 免费版（每天 10 万请求）+ SQLite 版 Durable Objects（免费可用；WebSocket 休眠 API，收到的消息 20 条算 1 次请求）。一个房间一个 Durable Object
+    - 决定（2026-12-17 用户）：
+      - **专注室有自己的小鱼干**，存在后端，按 Discord 账号记，和应用里的钱包分开，以后做同步也不合并
+      - **介绍页只给第一次来的人看**：网站首页还是应用；没用过的新访客（本机没有任何数据、不是从装好的应用打开、不是演示）先看到介绍页（打开应用 / 看演示 / 加到 Discord / 下载 Windows 版），点「打开应用」以后就不再出现；已有数据和装好应用的人不受影响
+    - 默认（我定的，用户可改）：
+      - 专注 25 分钟、休息 5 分钟，房间里谁都能开始、暂停、结束，界面上写是谁按的
+      - 番茄结束时在房间里、并且至少陪了这个番茄一半时间的人各 +3 小鱼干（和应用一样）；倒计时以后端为准，避免改本机时间作弊
+      - 专注室显示每个人今天完成几个番茄和自己的小鱼干；小鱼干暂时只攒不花
+      - 域名先不买，用免费的 `*.workers.dev`
+    - 实现（2026-12-17）：
+      - 介绍页：`src/pages/LandingPage.tsx`，由 `FirstVisitGate` 判断；判断规则在 `src/lib/landing.ts`
+      - 专注室规则：`src/domain/focusRoom.ts`（开始 / 暂停 / 继续 / 结束、专注 → 休息 → 空闲、谁能拿小鱼干、按各人时区算「今天」），有测试
+      - 后端：`worker/`（Cloudflare Worker + 两个 SQLite Durable Object）
+        - `FocusRoom`：一个 Discord 实例一个，WebSocket 休眠，用 alarm 到点推进
+        - `FishWallet`：全站一个，每个完成的番茄一行（user_id, at）；小鱼干 = 番茄数 × 3，不存余额
+      - Discord 只要一条 URL Mapping：`/` 指向 Worker（页面、`/api/token`、`/api/room/<实例 ID>` 都在同一个地方）
+      - 页面：`activity/`（`npm run room:build` 打包到 `dist-activity/`），用 `CatFigure`（不读数据库的小猫）和合成的 lofi
+      - 本地测试：`npm run room:dev`，打开 `http://localhost:5174/?name=Ann`；`ROOM_FOCUS_SECONDS=20` 可以把番茄缩成 20 秒，只在 DEV_MODE 有效
+      - 上线：`npm run room:deploy`；Client Secret 由用户自己用 `wrangler secret put DISCORD_CLIENT_SECRET` 输入
 
 ## 15. 第一版不做
 
@@ -320,4 +344,4 @@
 - [x] 第 10 阶段：排版（今日页电脑上两栏、习惯一打开就看得到，设置页跳转目录）、新手引导（第一次打开 5 步介绍 + 每页「?」说明）、动画、安装按钮和分享网址
 - [x] 第 11 阶段：心情日记（心情 5 档 +2、日记满 20 字 +3 分开给；今日页一键记心情；日记页：逐日编辑、心情月历、月度列表；补记不给鱼；私密模式遮日记；演示数据有心情和日记）
 - [x] 第 12 阶段：展示视频（中英两版 MP4 + README 动图）和 Windows 安装包（Electron，推 `v*` 标签自动发 Release）
-- [ ] 第 13 阶段：Discord 专注室和介绍页（先研究）
+- [ ] 第 13 阶段：Discord 专注室和介绍页（研究完成，开工中）

@@ -28,3 +28,8 @@ HANDOFF.md
 
 # Windows app build output
 release/
+
+# Discord focus room build and local Cloudflare state
+dist-activity/
+.wrangler/
+.dev.vars*

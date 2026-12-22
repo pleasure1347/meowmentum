@@ -9,16 +9,20 @@
   "scripts": {
     "start": "npm run build && node node_modules/vite/bin/vite.js preview --port 4747 --strictPort",
     "dev": "node node_modules/vite/bin/vite.js",
-    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/vite/bin/vite.js build",
+    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker && node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
-    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker",
     "test": "node node_modules/vitest/vitest.mjs run",
     "test:watch": "node node_modules/vitest/vitest.mjs",
     "icons": "node scripts/icons.ts",
     "desktop": "npm run build && node node_modules/electron/cli.js .",
-    "desktop:build": "npm run build && node node_modules/electron-builder/cli.js --win --publish never"
+    "desktop:build": "npm run build && node node_modules/electron-builder/cli.js --win --publish never",
+    "room:build": "node node_modules/vite/bin/vite.js build -c vite.activity.config.ts",
+    "room:dev": "npm run room:build && node scripts/room-dev.mjs",
+    "room:deploy": "npm run room:build && node node_modules/wrangler/bin/wrangler.js deploy -c worker/wrangler.jsonc"
   },
   "dependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "@fontsource/fusion-pixel-12px-proportional-sc": "^5.3.1",
@@ -31,6 +35,7 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -48,7 +53,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.175.0"
   },
   "build": {
     "appId": "com.pleasure1347.meowmentum",
