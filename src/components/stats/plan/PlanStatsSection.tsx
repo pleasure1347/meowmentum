@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { usePlanClasses, usePlanTasks } from '../../../db/DbContext';
+import { useFocusSessions, usePlanClasses, usePlanTasks } from '../../../db/DbContext';
 import { EstimateCard, TimeSpentCard, TopTasksCard } from './PlanTimeCharts';
 import { isTask } from '../../../domain/planner';
 import {
   doneMinutesByHour,
   estimateStats,
+  focusMinutesByTask,
   gridLevel,
   PLAN_RANGES,
   planDays,
@@ -51,10 +52,12 @@ function spreadTicks(count: number, plot: Plot, slot: number, label: (i: number)
 export function PlanStatsSection() {
   const tasks = usePlanTasks();
   const classes = usePlanClasses();
+  const sessions = useFocusSessions();
   const today = useToday();
   const { t, fmt } = useI18n();
   const [range, setRange] = useState<PlanRange>(30);
-  if (tasks === undefined || classes === undefined) return null;
+  if (tasks === undefined || classes === undefined || sessions === undefined) return null;
+  const focus = focusMinutesByTask(sessions);
 
   const any = tasks.some(isTask);
   const from = rangeStart(range, today);
@@ -100,10 +103,10 @@ export function PlanStatsSection() {
             <WeekdayChart rows={weekdayPlan(days)} />
             <HourChart hours={doneMinutesByHour(tasks, from, today)} />
           </div>
-          <EstimateCard stats={estimateStats(tasks, from, today)} />
-          <TimeSpentCard days={timeSpent(tasks, classes, from, today, today)} />
+          <EstimateCard stats={estimateStats(tasks, from, today, focus)} />
+          <TimeSpentCard days={timeSpent(tasks, classes, from, today, today, focus)} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TopTasksCard rows={topTasks(tasks, from, today)} />
+            <TopTasksCard rows={topTasks(tasks, from, today, 5, focus)} />
             <OutcomeCard outcomes={planOutcomes(tasks, from, today, today)} />
           </div>
         </>

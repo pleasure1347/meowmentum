@@ -1092,7 +1092,7 @@ export const en: Record<keyof typeof zh, Entry> = {
   'planStats.count': 'Tasks',
   'planStats.share': 'Share',
   'planStats.estimateTitle': 'How good are your estimates',
-  'planStats.estimateSub': 'Each dot is a task: planned length across, real time up (from “Start focus” to the tick). Above the dashed line ran over',
+  'planStats.estimateSub': 'Each dot is a task: planned length across, real time up (its pomodoros’ focused minutes, pauses left out; otherwise from “Start focus” to the tick). Above the dashed line ran over',
   'planStats.estimateShort': (p: Params) => `Plans usually run short: real time is about ${p.ratio}× the plan. Leave a bit more room`,
   'planStats.estimateLong': (p: Params) => `Plans usually run long: real time is about ${p.ratio}× the plan`,
   'planStats.estimateGood': (p: Params) => `Your plans are spot on: real time is about ${p.ratio}× the plan`,

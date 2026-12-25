@@ -1085,7 +1085,7 @@ export const zh = {
   'planStats.count': '件数',
   'planStats.share': '占比',
   'planStats.estimateTitle': '时间准不准',
-  'planStats.estimateSub': '每个点是一件事：横向是计划多久，纵向是实际用了多久（按「开始专注」到打勾）；虚线以上是超时',
+  'planStats.estimateSub': '每个点是一件事：横向是计划多久，纵向是实际用了多久（有番茄就算专注的分钟，不算暂停；没有就从「开始专注」算到打勾）；虚线以上是超时',
   'planStats.estimateShort': (p: Params) => `计划通常排短了：实际大约是计划的 ${p.ratio} 倍，排的时候可以多留一点`,
   'planStats.estimateLong': (p: Params) => `计划通常排长了：实际大约是计划的 ${p.ratio} 倍`,
   'planStats.estimateGood': (p: Params) => `计划排得很准：实际大约是计划的 ${p.ratio} 倍`,

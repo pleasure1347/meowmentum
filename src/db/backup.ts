@@ -169,6 +169,7 @@ function isFocusSession(r: unknown): r is FocusSession {
     isNum(r.focusedMs) &&
     r.focusedMs >= 0 &&
     (r.status === 'completed' || r.status === 'abandoned') &&
+    (r.taskId === undefined || r.taskId === null || isStr(r.taskId)) &&
     isSync(r)
   );
 }

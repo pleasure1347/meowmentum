@@ -3,6 +3,8 @@ import {
   doneMinutesByHour,
   estimateBucket,
   estimateStats,
+  focusMinutesByTask,
+  realMinutes,
   gridLevel,
   planDays,
   planGrid,
@@ -136,5 +138,23 @@ describe('时间去了哪里: time by kind', () => {
       { title: 'Read', minutes: 80, count: 2 },
       { title: 'Run', minutes: 60, count: 1 },
     ]);
+  });
+});
+
+describe('pomodoros tied to a task', () => {
+  it('real time is the focused minutes of its pomodoros when it had any', () => {
+    const t1 = timed(MON, 30, 90, { id: 'a' });
+    const focus = focusMinutesByTask([
+      { taskId: 'a', focusedMs: 25 * 60_000, deletedAt: null },
+      { taskId: 'a', focusedMs: 12 * 60_000 + 20_000, deletedAt: null },
+      { taskId: 'a', focusedMs: 25 * 60_000, deletedAt: 5 },
+      { taskId: null, focusedMs: 25 * 60_000, deletedAt: null },
+    ]);
+    expect(focus.get('a')).toBe(37);
+    expect(realMinutes(t1, focus)).toBe(37);
+    // Without pomodoros: start to done.
+    expect(realMinutes(t1, new Map())).toBe(90);
+    expect(realMinutes(done({ id: 'b' }), focus)).toBeNull();
+    expect(estimateStats([t1], MON, MON, focus).measured[0]?.actual).toBe(37);
   });
 });

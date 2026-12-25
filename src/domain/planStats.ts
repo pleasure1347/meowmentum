@@ -1,5 +1,27 @@
 import { addDays, eachDay, startOfWeek, toDateStr, weekdayIndex, type DateStr } from '../lib/dates';
+import type { FocusSession } from './focus';
 import { actualMinutes, isTask, type PlanClass, type PlanTask } from './planner';
+
+/** Focused minutes per planner task, from pomodoros started for it (finished or given up). */
+export function focusMinutesByTask(sessions: readonly Pick<FocusSession, 'taskId' | 'focusedMs' | 'deletedAt'>[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of sessions) {
+    if (!s.taskId || s.deletedAt !== null) continue;
+    out.set(s.taskId, (out.get(s.taskId) ?? 0) + s.focusedMs / 60_000);
+  }
+  for (const [id, m] of out) out.set(id, Math.round(m));
+  return out;
+}
+
+/**
+ * A done task's real time: its pomodoros' focused minutes (pauses left out)
+ * when it had any, else start to done; null when neither was recorded.
+ */
+export function realMinutes(t: PlanTask, focus?: ReadonlyMap<string, number>): number | null {
+  const focused = focus?.get(t.id);
+  if (focused !== undefined && focused >= 1) return focused;
+  return actualMinutes(t);
+}
 import { toMinutes } from './sleep';
 
 /**
@@ -181,12 +203,12 @@ export interface EstimateStats {
 /** Fewest measured tasks before saying which way plans lean. */
 export const ESTIMATE_MIN = 3;
 
-export function estimateStats(tasks: readonly PlanTask[], from: DateStr, to: DateStr): EstimateStats {
+export function estimateStats(tasks: readonly PlanTask[], from: DateStr, to: DateStr, focus?: ReadonlyMap<string, number>): EstimateStats {
   const measured: Measured[] = [];
   let unmeasured = 0;
   for (const t of tasks) {
     if (!counted(t) || t.droppedAt !== null || t.doneAt === null || t.date < from || t.date > to) continue;
-    const actual = actualMinutes(t);
+    const actual = realMinutes(t, focus);
     if (actual === null) unmeasured++;
     else measured.push({ id: t.id, date: t.date, title: t.title, planned: t.minutes, actual });
   }
@@ -212,7 +234,14 @@ export interface SpentDay {
 }
 
 /** Minutes per kind for each day from `from` to `to` (never past today). Classes count from the day they were added. */
-export function timeSpent(tasks: readonly PlanTask[], classes: readonly PlanClass[], from: DateStr, to: DateStr, today: DateStr): SpentDay[] {
+export function timeSpent(
+  tasks: readonly PlanTask[],
+  classes: readonly PlanClass[],
+  from: DateStr,
+  to: DateStr,
+  today: DateStr,
+  focus?: ReadonlyMap<string, number>,
+): SpentDay[] {
   const last = to < today ? to : today;
   if (last < from) return [];
   const days = new Map<DateStr, SpentDay>(eachDay(from, last).map((date) => [date, { date, tasks: 0, classes: 0, blocks: 0 }]));
@@ -220,7 +249,7 @@ export function timeSpent(tasks: readonly PlanTask[], classes: readonly PlanClas
     const day = days.get(t.date);
     if (!day || t.deletedAt !== null || t.droppedAt !== null) continue;
     if (!isTask(t)) day.blocks += t.minutes;
-    else if (t.doneAt !== null) day.tasks += actualMinutes(t) ?? t.minutes;
+    else if (t.doneAt !== null) day.tasks += realMinutes(t, focus) ?? t.minutes;
   }
   for (const c of classes) {
     if (c.deletedAt !== null) continue;
@@ -239,13 +268,13 @@ export interface TaskTime {
 }
 
 /** Which tasks took the most time (same title = same task, case and spaces aside). */
-export function topTasks(tasks: readonly PlanTask[], from: DateStr, to: DateStr, limit = 5): TaskTime[] {
+export function topTasks(tasks: readonly PlanTask[], from: DateStr, to: DateStr, limit = 5, focus?: ReadonlyMap<string, number>): TaskTime[] {
   const groups = new Map<string, TaskTime>();
   for (const t of tasks) {
     if (!counted(t) || t.droppedAt !== null || t.doneAt === null || t.date < from || t.date > to) continue;
     const key = t.title.trim().toLowerCase().replace(/\s+/g, ' ');
     const g = groups.get(key) ?? { title: t.title.trim(), minutes: 0, count: 0 };
-    g.minutes += actualMinutes(t) ?? t.minutes;
+    g.minutes += realMinutes(t, focus) ?? t.minutes;
     g.count++;
     groups.set(key, g);
   }

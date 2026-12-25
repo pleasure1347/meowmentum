@@ -69,6 +69,8 @@ export interface FocusControls {
   celebrating: boolean;
   /** Start a focus; during a break this skips the rest of it. */
   start: () => void;
+  /** Start a focus for a planner task: the session remembers it (its real time, SPEC §5c). */
+  startForTask: (taskId: string) => void;
   pause: () => void;
   resume: () => void;
   abandon: () => void;
@@ -265,19 +267,21 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       const { settings, ambientPlaying } = latest.current;
       if (settings?.autoAmbient && !ambientPlaying) void playAmbient(getSoundSettings().ambient);
     };
+    const beginFocus = (taskId: string | null) => {
+      if (!latest.current.settings) return;
+      // Still inside the click: wake the audio before anything async.
+      void unlockAudio();
+      startAmbient();
+      playSfx('focusStart');
+      setCelebrating(false);
+      act((timer, at, settings, today) => ({ timer: startFocus(timer, settings, at, today, crypto.randomUUID(), taskId) })).catch(reportError);
+    };
     return {
       timer,
       settings,
       celebrating,
-      start: () => {
-        if (!latest.current.settings) return;
-        // Still inside the click: wake the audio before anything async.
-        void unlockAudio();
-        startAmbient();
-        playSfx('focusStart');
-        setCelebrating(false);
-        act((timer, at, settings, today) => ({ timer: startFocus(timer, settings, at, today, crypto.randomUUID()) })).catch(reportError);
-      },
+      start: () => beginFocus(null),
+      startForTask: (taskId: string) => beginFocus(taskId),
       pause: () => {
         act((timer, at) => ({ timer: pauseRun(timer, at) })).catch(reportError);
       },

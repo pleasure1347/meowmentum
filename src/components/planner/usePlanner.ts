@@ -66,7 +66,10 @@ export function usePlanActions() {
   const startFocus = useCallback(
     (taskId?: string) => {
       if (taskId) startTask(db, taskId).catch(report);
-      if (!focus.timer.run && focus.settings) focus.start();
+      if (!focus.timer.run && focus.settings) {
+        if (taskId) focus.startForTask(taskId);
+        else focus.start();
+      }
       navigate('/focus');
     },
     [db, report, focus, navigate],

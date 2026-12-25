@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FOCUS_TIMER_KEY } from '../components/focus/FocusProvider';
 import type { MeowmentumDB } from '../db/db';
 import { loadWallet, walletTables } from '../db/economyRepo';
 import { addClass, addTask } from '../db/plannerRepo';
@@ -270,5 +271,8 @@ describe('Plan stats: estimates and where the time went', () => {
     renderApp('/', d);
     await user.click(within(await screen.findByTestId('plan-hero')).getByRole('button', { name: '开始专注' }));
     await waitFor(async () => expect((await d.planTasks.get(x.id))?.startedAt).not.toBeNull());
+    // The pomodoro it started belongs to the task.
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(FOCUS_TIMER_KEY) ?? 'null')?.run?.taskId).toBe(x.id));
+    localStorage.removeItem(FOCUS_TIMER_KEY);
   });
 });

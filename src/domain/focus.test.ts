@@ -117,6 +117,7 @@ describe('the timer', () => {
           durationMs: 25 * MIN,
           focusedMs: 25 * MIN,
           status: 'completed',
+          taskId: null,
           createdAt: at(9, 26),
           updatedAt: at(9, 26),
           deletedAt: null,
@@ -125,6 +126,13 @@ describe('the timer', () => {
     ]);
     expect(next.cycleDone).toBe(1);
     expect(next.run).toMatchObject({ phase: 'short-break', startedAt: at(9, 25), endsAt: at(9, 30) });
+  });
+
+  it('a focus started for a planner task records the task on its session, finished or given up', () => {
+    const run = startFocus(idleTimer(TODAY), S, at(9), TODAY, 'p2', 'task-1');
+    expect(advance(run, S, at(9, 26)).events[0]).toMatchObject({ session: { id: 'p2', taskId: 'task-1' } });
+    expect(abandonFocus(run, at(9, 10)).session?.taskId).toBe('task-1');
+    expect(parseFocusTimer(JSON.parse(JSON.stringify(run)), TODAY).run?.taskId).toBe('task-1');
   });
 
   it('catches up on a focus and its break after a long absence', () => {

@@ -80,6 +80,8 @@ export interface FocusSession extends SyncFields {
   /** Time actually focused, pauses excluded; the full length when completed. */
   focusedMs: number;
   status: 'completed' | 'abandoned';
+  /** The planner task it was started from, if any (older rows: missing). */
+  taskId?: string | null;
 }
 
 export const isFinished = (s: Pick<FocusSession, 'status' | 'deletedAt'>): boolean =>
@@ -106,6 +108,8 @@ export interface FocusRun {
   pausedAt: number | null;
   /** Time spent in finished pauses. */
   pausedMs: number;
+  /** A focus started from a planner task; its session carries it. */
+  taskId?: string | null;
 }
 
 export interface FocusTimer {
@@ -150,13 +154,13 @@ export function cycleState(timer: FocusTimer, settings: FocusSettings, today: Da
 }
 
 /** Start focusing. During a break this skips the rest of it. */
-export function startFocus(timer: FocusTimer, settings: FocusSettings, now: number, today: DateStr, id: string): FocusTimer {
+export function startFocus(timer: FocusTimer, settings: FocusSettings, now: number, today: DateStr, id: string, taskId: string | null = null): FocusTimer {
   if (timer.run?.phase === 'focus') return timer;
   // A long break, finished or skipped, closes the cycle; so does a new day.
   const fresh = startsFreshCycle(timer, settings, today);
   const durationMs = settings.focusMinutes * MINUTE;
   return {
-    run: { id, phase: 'focus', startedAt: now, durationMs, endsAt: now + durationMs, pausedAt: null, pausedMs: 0 },
+    run: { id, phase: 'focus', startedAt: now, durationMs, endsAt: now + durationMs, pausedAt: null, pausedMs: 0, taskId },
     cycleDone: fresh ? 0 : timer.cycleDone,
     cycleDate: today,
   };
@@ -195,6 +199,7 @@ export function abandonFocus(timer: FocusTimer, now: number): { timer: FocusTime
       durationMs: run.durationMs,
       focusedMs,
       status: 'abandoned',
+      taskId: run.taskId ?? null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -253,6 +258,7 @@ export function advance(timer: FocusTimer, settings: FocusSettings, now: number)
           durationMs: run.durationMs,
           focusedMs: run.durationMs,
           status: 'completed',
+          taskId: run.taskId ?? null,
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
@@ -302,6 +308,7 @@ export function parseFocusTimer(value: unknown, today: DateStr): FocusTimer {
       endsAt: r.endsAt as number,
       pausedAt: r.pausedAt as number | null,
       pausedMs: r.pausedMs as number,
+      taskId: typeof r.taskId === 'string' ? r.taskId : null,
     },
   };
 }
