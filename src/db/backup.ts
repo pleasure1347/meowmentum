@@ -203,6 +203,7 @@ function isPlanTask(r: unknown): r is PlanTask {
     isNumOrNull(r.droppedAt) &&
     (r.kind === undefined || isPlanKind(r.kind)) &&
     (r.firstStep === undefined || isStr(r.firstStep)) &&
+    (r.startedAt === undefined || isNumOrNull(r.startedAt)) &&
     isSync(r)
   );
 }
@@ -269,7 +270,7 @@ export function parseBackup(raw: unknown): BackupFile {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,
     exportedAt: raw.exportedAt,
-    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })), planTasks: planTasks.map((x) => ({ ...x, kind: x.kind ?? 'task', firstStep: x.firstStep ?? '' })), planClasses },
+    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })), planTasks: planTasks.map((x) => ({ ...x, kind: x.kind ?? 'task', firstStep: x.firstStep ?? '', startedAt: x.startedAt ?? null })), planClasses },
   };
 }
 

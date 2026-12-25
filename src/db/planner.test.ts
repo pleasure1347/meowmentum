@@ -4,7 +4,7 @@ import { DomainError } from '../domain/errors';
 import { createBackup, parseBackup, restoreBackup } from './backup';
 import { MeowmentumDB } from './db';
 import { loadWallet, walletTables } from './economyRepo';
-import { addClass, addTask, deleteClass, dropTask, moveTask, replanFromNow, setTaskDone, updateTask } from './plannerRepo';
+import { addClass, addTask, deleteClass, dropTask, moveTask, replanFromNow, setTaskDone, startTask, updateTask } from './plannerRepo';
 
 const TODAY = '2026-12-21'; // a Monday
 const TOMORROW = '2026-12-22';
@@ -141,5 +141,18 @@ describe('blocks and first steps', () => {
     await updateTask(db, t.id, { title: 'Write', start: '15:00', minutes: 30 });
     expect((await db.planTasks.get(t.id))?.firstStep).toBe('Open Word');
     expect(await code(addTask(db, { ...input('X'), date: TOMORROW, firstStep: 'x'.repeat(81) }, TODAY))).toBe('plan-step-too-long');
+  });
+});
+
+describe('real time', () => {
+  it('starting a task stamps the first start only; done tasks are not restarted', async () => {
+    const a = await addTask(db, input('A'), TODAY, 1);
+    await startTask(db, a.id, 100);
+    await startTask(db, a.id, 200);
+    expect((await db.planTasks.get(a.id))?.startedAt).toBe(100);
+    const b = await addTask(db, input('B', '11:00'), TODAY, 1);
+    await setTaskDone(db, b.id, true, TODAY, 300);
+    await startTask(db, b.id, 400);
+    expect((await db.planTasks.get(b.id))?.startedAt).toBeNull();
   });
 });

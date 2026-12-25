@@ -47,6 +47,8 @@ export interface PlanTask extends SyncFields {
   doneOn: DateStr | null;
   /** "Not doing it": kept for the week's count, off the timeline. */
   droppedAt: number | null;
+  /** When work on it began ("start focus"); with doneAt it gives the real time taken. */
+  startedAt: number | null;
 }
 
 /** A block that repeats every week, e.g. a class. Weekdays: Monday = 0 … Sunday = 6. */
@@ -87,6 +89,19 @@ export const isOpen = (t: PlanTask) => isLive(t) && isTask(t) && t.doneAt === nu
 /** Done on its own day: +2. Marking an older day done is free; blocks never pay. */
 export const taskEarns = (t: Pick<PlanTask, 'kind' | 'date' | 'doneAt' | 'doneOn' | 'deletedAt' | 'droppedAt'>): boolean =>
   t.kind !== 'block' && t.deletedAt === null && t.droppedAt === null && t.doneAt !== null && t.doneOn === t.date;
+
+/** Longest stretch from start to done that still counts as one sitting. */
+export const MAX_ACTUAL_MINUTES = 12 * 60;
+
+/**
+ * Real time from start to done, in minutes; null when it was never started,
+ * isn't done, or the span is implausible (a day apart, clock trouble). Never guessed.
+ */
+export function actualMinutes(t: Pick<PlanTask, 'startedAt' | 'doneAt'>): number | null {
+  if (t.startedAt === null || t.doneAt === null || t.doneAt <= t.startedAt) return null;
+  const minutes = Math.round((t.doneAt - t.startedAt) / 60_000);
+  return minutes < 1 || minutes > MAX_ACTUAL_MINUTES ? null : minutes;
+}
 
 export const tasksOn = (tasks: readonly PlanTask[], date: DateStr) => tasks.filter((t) => t.date === date && isLive(t));
 export const openCount = (tasks: readonly PlanTask[], date: DateStr) => tasks.filter((t) => t.date === date && isOpen(t)).length;

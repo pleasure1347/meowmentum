@@ -161,9 +161,32 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
     const d = addDays(today, -back);
     if (planRandom() > (weekdayIndex(d) >= 5 ? 0.45 : 0.8)) continue;
     const count = 1 + Math.floor(planRandom() * 3);
+    if (planRandom() < 0.6) {
+      history.push({
+        id: `demo-lunch-${back}`,
+        date: d,
+        kind: 'block',
+        title: t('demo.planLunch'),
+        firstStep: '',
+        start: '12:30',
+        minutes: 45,
+        doneAt: null,
+        doneOn: null,
+        droppedAt: null,
+        startedAt: null,
+        createdAt: at(d, 7),
+        updatedAt: at(d, 7),
+        deletedAt: null,
+      });
+    }
     for (let i = 0; i < count; i++) {
       const roll = planRandom();
       const startHour = 9 + Math.floor(planRandom() * 10);
+      const minutes = [30, 45, 60, 90][Math.floor(planRandom() * 4)]!;
+      const doneAt = roll < 0.72 ? at(d, startHour + 1) : null;
+      // Most done tasks were started from "start focus": real time ran 0.7× to 1.9× the plan.
+      const timed = doneAt !== null && planRandom() < 0.75;
+      const actual = Math.round(minutes * (0.7 + planRandom() * 1.2));
       history.push({
         id: `demo-plan-${back}-${i}`,
         date: d,
@@ -171,9 +194,10 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
         title: t(titles[Math.floor(planRandom() * titles.length)]!),
         firstStep: '',
         start: `${String(startHour).padStart(2, '0')}:${planRandom() < 0.5 ? '00' : '30'}`,
-        minutes: [30, 45, 60, 90][Math.floor(planRandom() * 4)]!,
-        doneAt: roll < 0.72 ? at(d, startHour + 1) : null,
-        doneOn: roll < 0.72 ? d : null,
+        minutes,
+        doneAt,
+        doneOn: doneAt !== null ? d : null,
+        startedAt: timed ? doneAt - actual * 60_000 : null,
         // Whatever wasn't done was dropped that evening: the demo leaves nothing hanging.
         droppedAt: roll >= 0.72 ? at(d, 21) : null,
         createdAt: at(d, 7),

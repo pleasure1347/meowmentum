@@ -1,5 +1,5 @@
-import { addDays, eachDay, startOfWeek, weekdayIndex, type DateStr } from '../lib/dates';
-import { isTask, type PlanTask } from './planner';
+import { addDays, eachDay, startOfWeek, toDateStr, weekdayIndex, type DateStr } from '../lib/dates';
+import { actualMinutes, isTask, type PlanClass, type PlanTask } from './planner';
 import { toMinutes } from './sleep';
 
 /**
@@ -145,3 +145,109 @@ export function planGrid(tasks: readonly PlanTask[], today: DateStr, weeks = GRI
 
 /** Colour step of a grid cell: 0 = nothing done (planned or not), 1–3 = tasks done. */
 export const gridLevel = (c: GridCell): 0 | 1 | 2 | 3 => (c.done <= 0 ? 0 : c.done >= 3 ? 3 : (c.done as 1 | 2));
+
+/* ── 时间准不准: planned length against the real time (start → done) ── */
+
+export type EstimateBucket = 'much-shorter' | 'about' | 'longer' | 'much-longer';
+export const ESTIMATE_BUCKETS: readonly EstimateBucket[] = ['much-shorter', 'about', 'longer', 'much-longer'];
+
+/** Where a real/planned ratio falls: under 0.75, 0.75–1.25, 1.25–2, 2 and over. */
+export function estimateBucket(ratio: number): EstimateBucket {
+  if (ratio < 0.75) return 'much-shorter';
+  if (ratio < 1.25) return 'about';
+  if (ratio < 2) return 'longer';
+  return 'much-longer';
+}
+
+export interface Measured {
+  id: string;
+  date: DateStr;
+  title: string;
+  planned: number;
+  actual: number;
+}
+
+export interface EstimateStats {
+  measured: Measured[];
+  /** Done tasks never started from "start focus": no real time, so no data (not guessed). */
+  unmeasured: number;
+  buckets: Record<EstimateBucket, number>;
+  /** Median of real ÷ planned; null with nothing measured. */
+  medianRatio: number | null;
+  /** `short`: plans tend to be too short; `long`: too long; null under 3 measured tasks. */
+  verdict: 'short' | 'long' | 'good' | null;
+}
+
+/** Fewest measured tasks before saying which way plans lean. */
+export const ESTIMATE_MIN = 3;
+
+export function estimateStats(tasks: readonly PlanTask[], from: DateStr, to: DateStr): EstimateStats {
+  const measured: Measured[] = [];
+  let unmeasured = 0;
+  for (const t of tasks) {
+    if (!counted(t) || t.droppedAt !== null || t.doneAt === null || t.date < from || t.date > to) continue;
+    const actual = actualMinutes(t);
+    if (actual === null) unmeasured++;
+    else measured.push({ id: t.id, date: t.date, title: t.title, planned: t.minutes, actual });
+  }
+  measured.sort((a, b) => a.date.localeCompare(b.date));
+  const buckets = { 'much-shorter': 0, about: 0, longer: 0, 'much-longer': 0 } as Record<EstimateBucket, number>;
+  const ratios = measured.map((m) => m.actual / m.planned).sort((a, b) => a - b);
+  for (const r of ratios) buckets[estimateBucket(r)]++;
+  const mid = ratios.length / 2;
+  const medianRatio = ratios.length === 0 ? null : ratios.length % 2 ? ratios[Math.floor(mid)]! : (ratios[mid - 1]! + ratios[mid]!) / 2;
+  const verdict = medianRatio === null || measured.length < ESTIMATE_MIN ? null : medianRatio > 1.1 ? 'short' : medianRatio < 0.9 ? 'long' : 'good';
+  return { measured, unmeasured, buckets, medianRatio, verdict };
+}
+
+/* ── 时间去了哪里: the day's time by kind ── */
+
+export interface SpentDay {
+  date: DateStr;
+  /** Done tasks: real time where recorded, else the planned length. */
+  tasks: number;
+  classes: number;
+  /** One-off taken time (meals, rests). */
+  blocks: number;
+}
+
+/** Minutes per kind for each day from `from` to `to` (never past today). Classes count from the day they were added. */
+export function timeSpent(tasks: readonly PlanTask[], classes: readonly PlanClass[], from: DateStr, to: DateStr, today: DateStr): SpentDay[] {
+  const last = to < today ? to : today;
+  if (last < from) return [];
+  const days = new Map<DateStr, SpentDay>(eachDay(from, last).map((date) => [date, { date, tasks: 0, classes: 0, blocks: 0 }]));
+  for (const t of tasks) {
+    const day = days.get(t.date);
+    if (!day || t.deletedAt !== null || t.droppedAt !== null) continue;
+    if (!isTask(t)) day.blocks += t.minutes;
+    else if (t.doneAt !== null) day.tasks += actualMinutes(t) ?? t.minutes;
+  }
+  for (const c of classes) {
+    if (c.deletedAt !== null) continue;
+    const since = toDateStr(new Date(c.createdAt));
+    for (const day of days.values()) {
+      if (day.date >= since && c.weekdays.includes(weekdayIndex(day.date))) day.classes += c.minutes;
+    }
+  }
+  return [...days.values()];
+}
+
+export interface TaskTime {
+  title: string;
+  minutes: number;
+  count: number;
+}
+
+/** Which tasks took the most time (same title = same task, case and spaces aside). */
+export function topTasks(tasks: readonly PlanTask[], from: DateStr, to: DateStr, limit = 5): TaskTime[] {
+  const groups = new Map<string, TaskTime>();
+  for (const t of tasks) {
+    if (!counted(t) || t.droppedAt !== null || t.doneAt === null || t.date < from || t.date > to) continue;
+    const key = t.title.trim().toLowerCase().replace(/\s+/g, ' ');
+    const g = groups.get(key) ?? { title: t.title.trim(), minutes: 0, count: 0 };
+    g.minutes += actualMinutes(t) ?? t.minutes;
+    g.count++;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title)).slice(0, limit);
+}

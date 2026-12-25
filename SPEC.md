@@ -120,7 +120,12 @@
 - **每周固定时段**（课、上班）：名字、每周哪几天、开始、长短；显示在时间线上（斜线底），重排时会绕开
 - **从现在重排**：今天没做完的按原顺序和长短，从下一个整刻钟开始往后接，原本时间还没到且空着的保持不动，绕开固定时段；排不进今天的留着让用户选
 - 统计：卡片底部和时间线页写「本周完成 x/y」（周一到周日；放弃的也算计划过）
-- 数据：`planTasks`（id、date、kind（task / block）、title、firstStep、start、minutes、doneAt、doneOn、droppedAt + 同步字段）和 `planClasses`（id、title、weekdays、start、minutes + 同步字段）；Dexie 第 8 版；备份第 8 版（旧文件导入时这两个是空的）；两张表都在同步列表里，小鱼干从记录算
+- **时间准不准 / 时间去了哪里**（2026-12-25 用户「两样都做」）：
+  - 实际用时 = 按「开始专注」的时间到打勾的时间（`startedAt` → `doneAt`，只存时间点，用时现算）；没按过「开始专注」的事算「没有数据」，不估算；超过 12 小时也当没有数据
+  - 「时间准不准」：每件有实际用时的事一个点（横向计划、纵向实际，虚线是刚好）；四档：提早很多（< 0.75 倍）、差不多、超时（1.25–2 倍）、超时一倍以上；至少 3 件才说「通常排短了 / 排长了 / 很准」（看中位数，> 1.1 偏短、< 0.9 偏长）
+  - 「时间去了哪里」：每天叠起来的柱子：完成的事（有实际用时用实际的，否则用计划长短）、课和固定时段（从加进来那天开始算）、占用时段；上面写这段时间各多少小时和占比
+  - 「最花时间的事」：名字一样的算同一件，前 5 名
+- 数据：`planTasks`（id、date、kind（task / block）、title、firstStep、start、minutes、doneAt、doneOn、droppedAt、startedAt + 同步字段）和 `planClasses`（id、title、weekdays、start、minutes + 同步字段）；Dexie 第 8 版；备份第 8 版（旧文件导入时这两个是空的）；两张表都在同步列表里，小鱼干从记录算
 - 规则在 `src/domain/planner.ts` 和 `src/domain/planStats.ts`（都有测试），读写在 `src/db/plannerRepo.ts`，界面在 `src/components/planner/` 和 `src/pages/PlanPage.tsx`
 
 ## 6. 专注（番茄钟）
@@ -214,7 +219,21 @@
        - Worker 网址写在 `src/lib/syncConfig.ts` 的 `DEPLOYED_SYNC_URL`（没填时设置里不显示同步）；`VITE_SYNC_URL` 构建时可以覆盖（本地测试用 `npm run sync:dev`，端口 8788，设置码放 `sync-worker/.dev.vars`，不进 git）。演示模式不同步
        - 上线：`npm run sync:deploy`；用户自己 `wrangler secret put SETUP_CODE -c sync-worker/wrangler.jsonc`
        - 导入备份后，下次同步把所有行重新推一次（服务器仍然只留较新的）
-   - **2c iPhone 推送**（Web Push + Cloudflare Worker 定时任务）：2b 之后再做
+   - **2c iPhone 推送**（Web Push + Cloudflare Worker 定时任务）：2b 之后再做。**计划（2026-12-25 写，还没做、没部署）**：
+     - 用户定的：每天 **早上 8:00**、**晚上 10:45** 各一条（第 14 题）
+     - 前提：iPhone 要 iOS 16.4 以上，并且 Meowmentum 是「添加到主屏幕」装好的 PWA（Safari 网页里收不到）；同步（2b）先开好，因为推送要用同一个 Worker 和设备登录
+     - 内容（Worker 从同步的 `planTasks` 读，所以知道今天的计划）：
+       - 8:00：今天有计划 →「今天先做：<第一件> · 10:00」；没有 →「今天先做哪一件？」；点开到今日页（会接上「今天先做哪一件？」那一问）
+       - 22:45：有没做完的 →「今天还有 N 件，移到明天还是不做了？」；明天还空着 →「睡前排一下明天？」；都好了就不发
+       - 私密模式（或推送设置里勾「锁屏不显示内容」）时只写「Meowmentum 有一条提醒」
+     - 做法：
+       - 应用：设置 →「提醒」加「iPhone 通知」开关（必须用户点按钮才能请求权限）；用 VAPID 公钥 `pushManager.subscribe`，把订阅和设备时区（IANA，例如 Asia/Kuala_Lumpur）发给 Worker；service worker 加 `push` 和 `notificationclick` 处理（现在的 PWA 用 workbox `generateSW`，要换成 `injectManifest` 或用 `importScripts` 加一段）
+       - Worker：新路由 `POST/DELETE /api/sync/push/subscription`（要设备 token）；`SyncOwner` 里加 `push_subscriptions` 表（设备、endpoint、密钥、时区、两个时间、上次发送的日期）；`wrangler.jsonc` 加 Cron Trigger 每 15 分钟一次，按各设备的本地时间判断 8:00 / 22:45 到了没、今天发过没
+       - Web Push 加密（RFC 8291 / VAPID）用 WebCrypto 自己写或用小的 Workers 兼容库；推送服务回 404/410 就删掉那个订阅
+       - 秘密：`VAPID_PRIVATE_KEY` 由用户 `wrangler secret put`；公钥放在代码里（公开的）
+     - 规则写成纯函数加测试：哪个时段到了（时区、跨午夜、一天只发一次、补发窗口 30 分钟）、两条消息的文字（有计划 / 没计划 / 全做完）
+     - 测试：Worker 用本地 `wrangler dev` + 假推送服务测；真机要用户在 iPhone 上开一次通知，看 8:00 和 22:45 有没有到
+     - 风险：iOS 可能在长时间不打开后让订阅失效（应用每次打开时重新确认订阅）；专注模式会挡通知；Cron 有一两分钟误差
 3. **签到、小鱼干、四叶草、猫咪伙伴、音效和环境音**
 4. **睡眠**
 5. **专注**

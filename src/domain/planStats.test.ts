@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { doneMinutesByHour, gridLevel, planDays, planGrid, planOutcomes, rangeStart, summarizePlan, weekdayPlan } from './planStats';
-import type { PlanTask } from './planner';
+import {
+  doneMinutesByHour,
+  estimateBucket,
+  estimateStats,
+  gridLevel,
+  planDays,
+  planGrid,
+  planOutcomes,
+  rangeStart,
+  summarizePlan,
+  timeSpent,
+  topTasks,
+  weekdayPlan,
+} from './planStats';
+import type { PlanClass, PlanTask } from './planner';
 
 const MON = '2026-12-21';
 const TUE = '2026-12-22';
@@ -8,7 +21,7 @@ const WED = '2026-12-23';
 let n = 0;
 function task(over: Partial<PlanTask> = {}): PlanTask {
   n++;
-  return { id: `t${n}`, date: MON, kind: 'task', firstStep: '', title: 'x', start: '10:00', minutes: 30, doneAt: null, doneOn: null, droppedAt: null, createdAt: n, updatedAt: n, deletedAt: null, ...over };
+  return { id: `t${n}`, date: MON, kind: 'task', firstStep: '', title: 'x', start: '10:00', minutes: 30, doneAt: null, doneOn: null, droppedAt: null, startedAt: null, createdAt: n, updatedAt: n, deletedAt: null, ...over };
 }
 const done = (over: Partial<PlanTask> = {}) => task({ doneAt: 1, doneOn: over.date ?? MON, ...over });
 
@@ -67,5 +80,61 @@ describe('planner stats', () => {
 
   it('a range ends today', () => {
     expect(rangeStart(7, WED)).toBe('2026-12-17');
+  });
+});
+
+const at = (date: string, h: number, m = 0) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8)), h, m).getTime();
+const timed = (date: string, planned: number, actual: number, over: Partial<PlanTask> = {}) =>
+  done({ date, minutes: planned, startedAt: at(date, 10), doneAt: at(date, 10) + actual * 60_000, ...over });
+
+describe('时间准不准: planned against real time', () => {
+  it('only measured tasks count; the rest are "no data", never guessed', () => {
+    const s = estimateStats([timed(MON, 30, 45), timed(MON, 60, 60), timed(TUE, 30, 90), done({ date: TUE }), task({ date: TUE })], MON, WED);
+    expect(s.measured.map((m) => [m.planned, m.actual])).toEqual([
+      [30, 45],
+      [60, 60],
+      [30, 90],
+    ]);
+    expect(s.unmeasured).toBe(1);
+    expect(s.buckets).toEqual({ 'much-shorter': 0, about: 1, longer: 1, 'much-longer': 1 });
+    expect(s.medianRatio).toBe(1.5);
+    expect(s.verdict).toBe('short');
+  });
+
+  it('says which way plans lean only from three measured tasks', () => {
+    expect(estimateStats([timed(MON, 60, 30), timed(MON, 60, 40)], MON, MON).verdict).toBeNull();
+    expect(estimateStats([timed(MON, 60, 30), timed(MON, 60, 40), timed(MON, 60, 45)], MON, MON).verdict).toBe('long');
+    expect(estimateStats([timed(MON, 60, 60), timed(MON, 60, 62), timed(MON, 60, 58)], MON, MON).verdict).toBe('good');
+    expect(estimateStats([], MON, MON).medianRatio).toBeNull();
+  });
+
+  it('buckets ratios at 0.75, 1.25 and 2', () => {
+    expect([0.5, 0.75, 1.24, 1.25, 1.99, 2].map(estimateBucket)).toEqual(['much-shorter', 'about', 'about', 'longer', 'longer', 'much-longer']);
+  });
+});
+
+describe('时间去了哪里: time by kind', () => {
+  const klass = (over: Partial<PlanClass> = {}): PlanClass => ({ id: 'c', title: 'Stats', weekdays: [0, 2], start: '09:00', minutes: 90, createdAt: at(MON, 8), updatedAt: 0, deletedAt: null, ...over });
+
+  it('splits each day into done tasks, classes and blocks, never past today', () => {
+    const tasks = [timed(MON, 30, 50), done({ date: MON, minutes: 45 }), task({ date: MON, minutes: 60 }), task({ date: MON, kind: 'block', minutes: 45 }), task({ date: MON, kind: 'block', droppedAt: 1 })];
+    expect(timeSpent(tasks, [klass()], MON, WED, TUE)).toEqual([
+      { date: MON, tasks: 50 + 45, classes: 90, blocks: 45 },
+      { date: TUE, tasks: 0, classes: 0, blocks: 0 },
+    ]);
+  });
+
+  it('counts a class only from the day it was added', () => {
+    const later = klass({ createdAt: at(WED, 8) });
+    expect(timeSpent([], [later], MON, WED, WED).map((d) => d.classes)).toEqual([0, 0, 90]);
+    expect(timeSpent([], [], WED, WED, TUE)).toEqual([]);
+  });
+
+  it('ranks tasks by time taken, same title together', () => {
+    const tasks = [timed(MON, 30, 50, { title: 'Read' }), done({ title: ' read ', minutes: 30 }), done({ title: 'Run', minutes: 60 }), task({ title: 'Skip' })];
+    expect(topTasks(tasks, MON, WED)).toEqual([
+      { title: 'Read', minutes: 80, count: 2 },
+      { title: 'Run', minutes: 60, count: 1 },
+    ]);
   });
 });

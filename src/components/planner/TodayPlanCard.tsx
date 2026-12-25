@@ -221,7 +221,7 @@ function Hero({
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={actions.startFocus}>
+            <Button size="sm" onClick={() => actions.startFocus(block.id)}>
               <Play size={14} />
               {t('plan.focus')}
             </Button>

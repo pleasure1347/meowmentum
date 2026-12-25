@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actualMinutes,
   blockError,
   blocksFor,
   canAddTask,
@@ -27,7 +28,7 @@ const m = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)
 let n = 0;
 function task(over: Partial<PlanTask> = {}): PlanTask {
   n++;
-  return { id: `t${n}`, date: MON, kind: 'task', firstStep: '', title: `Task ${n}`, start: '10:00', minutes: 30, doneAt: null, doneOn: null, droppedAt: null, createdAt: n, updatedAt: n, deletedAt: null, ...over };
+  return { id: `t${n}`, date: MON, kind: 'task', firstStep: '', title: `Task ${n}`, start: '10:00', minutes: 30, doneAt: null, doneOn: null, droppedAt: null, startedAt: null, createdAt: n, updatedAt: n, deletedAt: null, ...over };
 }
 function klass(over: Partial<PlanClass> = {}): PlanClass {
   n++;
@@ -200,6 +201,17 @@ describe('leftovers and the week', () => {
     ];
     expect(weekCount(tasks, TUE)).toEqual({ planned: 3, done: 1 });
     expect(weekCount(tasks, SUN)).toEqual({ planned: 3, done: 1 });
+  });
+});
+
+describe('actual time', () => {
+  it('is start to done, never guessed', () => {
+    const at = (h: number, mm = 0) => new Date(2026, 11, 21, h, mm).getTime();
+    expect(actualMinutes({ startedAt: at(10), doneAt: at(10, 50) })).toBe(50);
+    expect(actualMinutes({ startedAt: null, doneAt: at(10, 50) })).toBeNull();
+    expect(actualMinutes({ startedAt: at(10), doneAt: null })).toBeNull();
+    expect(actualMinutes({ startedAt: at(10), doneAt: at(9) })).toBeNull();
+    expect(actualMinutes({ startedAt: at(0), doneAt: at(23) })).toBeNull();
   });
 });
 

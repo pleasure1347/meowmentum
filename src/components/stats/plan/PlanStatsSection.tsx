@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { usePlanTasks } from '../../../db/DbContext';
+import { usePlanClasses, usePlanTasks } from '../../../db/DbContext';
+import { EstimateCard, TimeSpentCard, TopTasksCard } from './PlanTimeCharts';
 import { isTask } from '../../../domain/planner';
 import {
   doneMinutesByHour,
+  estimateStats,
   gridLevel,
   PLAN_RANGES,
   planDays,
@@ -11,6 +13,8 @@ import {
   planOutcomes,
   rangeStart,
   summarizePlan,
+  timeSpent,
+  topTasks,
   weekdayPlan,
   type GridCell,
   type Outcomes,
@@ -46,10 +50,11 @@ function spreadTicks(count: number, plot: Plot, slot: number, label: (i: number)
  */
 export function PlanStatsSection() {
   const tasks = usePlanTasks();
+  const classes = usePlanClasses();
   const today = useToday();
   const { t, fmt } = useI18n();
   const [range, setRange] = useState<PlanRange>(30);
-  if (tasks === undefined) return null;
+  if (tasks === undefined || classes === undefined) return null;
 
   const any = tasks.some(isTask);
   const from = rangeStart(range, today);
@@ -95,7 +100,12 @@ export function PlanStatsSection() {
             <WeekdayChart rows={weekdayPlan(days)} />
             <HourChart hours={doneMinutesByHour(tasks, from, today)} />
           </div>
-          <OutcomeCard outcomes={planOutcomes(tasks, from, today, today)} />
+          <EstimateCard stats={estimateStats(tasks, from, today)} />
+          <TimeSpentCard days={timeSpent(tasks, classes, from, today, today)} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TopTasksCard rows={topTasks(tasks, from, today)} />
+            <OutcomeCard outcomes={planOutcomes(tasks, from, today, today)} />
+          </div>
         </>
       )}
     </section>
@@ -312,12 +322,12 @@ function OutcomeCard({ outcomes }: { outcomes: Outcomes }) {
           <div className="flex h-4 gap-[3px] overflow-hidden rounded-md" role="img" aria-label={parts.map((p) => `${p.label} ${p.n}`).join(', ')}>
             {total === 0 ? <span className="flex-1 rounded-md bg-surface-2" /> : parts.filter((p) => p.n > 0).map((p) => <span key={p.key} className={`rounded-[3px] ${p.className}`} style={{ flexGrow: p.n }} />)}
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-4">
+          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
             {parts.map((p) => (
               <li key={p.key} className="flex items-center gap-2">
                 <span className={`size-2.5 shrink-0 rounded-[2px] ${p.className}`} />
-                <span className="text-ink-2">{p.label}</span>
-                <span className="ml-auto font-medium tabular-nums text-ink sm:ml-0">{p.n}</span>
+                <span className="whitespace-nowrap text-ink-2">{p.label}</span>
+                <span className="ml-auto font-medium tabular-nums text-ink">{p.n}</span>
               </li>
             ))}
           </ul>

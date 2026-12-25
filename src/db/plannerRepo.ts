@@ -63,6 +63,7 @@ export async function addTask(db: MeowmentumDB, input: TaskInput, today: DateStr
       doneAt: null,
       doneOn: null,
       droppedAt: null,
+      startedAt: null,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -85,6 +86,13 @@ export async function setTaskDone(db: MeowmentumDB, id: string, done: boolean, t
   const task = await liveTask(db, id);
   if (done === (task.doneAt !== null)) return;
   await db.planTasks.update(id, done ? { doneAt: now, doneOn: today, droppedAt: null, updatedAt: now } : { doneAt: null, doneOn: null, updatedAt: now });
+}
+
+/** Work on it began (from "start focus"): the first start counts; starting again keeps it. */
+export async function startTask(db: MeowmentumDB, id: string, now = Date.now()) {
+  const task = await liveTask(db, id);
+  if (task.startedAt !== null || task.doneAt !== null) return;
+  await db.planTasks.update(id, { startedAt: now, updatedAt: now });
 }
 
 /** Move an unfinished task to another day (today or later), keeping its time. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { playSfx } from '../../audio/sfx';
 import { useDb } from '../../db/DbContext';
-import { dropTask, moveTask, replanFromNow, setTaskDone } from '../../db/plannerRepo';
+import { dropTask, moveTask, replanFromNow, setTaskDone, startTask } from '../../db/plannerRepo';
 import { useI18n } from '../../i18n';
 import { addDays } from '../../lib/dates';
 import { useToday } from '../../lib/today';
@@ -62,11 +62,15 @@ export function usePlanActions() {
       .then((overflow) => toast({ message: overflow.length > 0 ? t('plan.replanOverflow', { n: overflow.length }) : t('plan.replanned') }))
       .catch(report);
   }, [db, today, toast, t, report]);
-  /** Go to the pomodoro, starting one if nothing runs. */
-  const startFocus = useCallback(() => {
-    if (!focus.timer.run && focus.settings) focus.start();
-    navigate('/focus');
-  }, [focus, navigate]);
+  /** Go to the pomodoro, starting one if nothing runs; with a task, its real time starts counting. */
+  const startFocus = useCallback(
+    (taskId?: string) => {
+      if (taskId) startTask(db, taskId).catch(report);
+      if (!focus.timer.run && focus.settings) focus.start();
+      navigate('/focus');
+    },
+    [db, report, focus, navigate],
+  );
 
   return useMemo(() => ({ setDone, moveTo, toTomorrow, drop, dropAll, replan, startFocus }), [setDone, moveTo, toTomorrow, drop, dropAll, replan, startFocus]);
 }

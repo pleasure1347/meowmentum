@@ -238,3 +238,37 @@ describe('Plan stats', () => {
     expect(section.getByText('最近四个月')).toBeTruthy();
   });
 });
+
+describe('Plan stats: estimates and where the time went', () => {
+  it('compares planned and real time, counts untimed tasks as no data, and splits the time by kind', async () => {
+    const d = await seeded();
+    const ms = (h: number, m = 0) => at(h, m).getTime();
+    // Three timed tasks that ran long, one never started.
+    for (const [title, start, planned, real] of [['A', '07:00', 30, 45], ['B', '08:00', 30, 60], ['C', '09:00', 30, 40]] as const) {
+      const x = await addTask(d, { date: TODAY, title, start, minutes: planned }, TODAY);
+      await d.planTasks.update(x.id, { startedAt: ms(7), doneAt: ms(7) + real * 60_000, doneOn: TODAY });
+    }
+    const untimed = await addTask(d, { date: TODAY, title: 'D', start: '12:00', minutes: 30 }, TODAY);
+    await d.planTasks.update(untimed.id, { doneAt: ms(9), doneOn: TODAY });
+    await addTask(d, { date: TODAY, title: 'Lunch', start: '12:30', minutes: 45, kind: 'block' }, TODAY);
+    renderApp('/stats', d);
+
+    const verdict = await screen.findByTestId('estimate-verdict');
+    expect(verdict.textContent).toContain('计划通常排短了');
+    expect(verdict.textContent).toContain('1.5 倍');
+    expect(screen.getByText('3 件有实际用时；1 件没按「开始专注」，没有数据（不估算）')).toBeTruthy();
+    const spent = screen.getByText('时间去了哪里').closest('figure')!;
+    expect(within(spent).getByText('完成的事')).toBeTruthy();
+    expect(within(spent).getByText('占用时段')).toBeTruthy();
+    expect(screen.getByText('最花时间的事')).toBeTruthy();
+  });
+
+  it('"start focus" on the Today card starts the task’s clock', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    const x = await addTask(d, { date: TODAY, title: 'Write', start: '10:00', minutes: 60 }, TODAY);
+    renderApp('/', d);
+    await user.click(within(await screen.findByTestId('plan-hero')).getByRole('button', { name: '开始专注' }));
+    await waitFor(async () => expect((await d.planTasks.get(x.id))?.startedAt).not.toBeNull());
+  });
+});
