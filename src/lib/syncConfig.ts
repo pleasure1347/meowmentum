@@ -8,7 +8,10 @@ import { IS_DEMO } from './demo';
  * `VITE_SYNC_URL` at build time overrides it (local testing against
  * `npm run sync:dev`).
  */
-const DEPLOYED_SYNC_URL: string | null = 'https://meowmentum-sync.meowmentum.workers.dev';
+// Hidden for now: the live Worker predates the planner tables and would refuse
+// them. Put back 'https://meowmentum-sync.meowmentum.workers.dev' after
+// `npm run sync:deploy`.
+const DEPLOYED_SYNC_URL: string | null = null;
 
 export const SYNC_URL: string | null = import.meta.env.VITE_SYNC_URL || DEPLOYED_SYNC_URL;
 
