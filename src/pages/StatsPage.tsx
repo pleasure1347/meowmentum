@@ -6,6 +6,7 @@ import { StatTile } from '../components/habit/StatTile';
 import { Clover } from '../components/pixel/Clover';
 import { HabitStatsCard } from '../components/stats/HabitStatsCard';
 import { MoodStatsSection } from '../components/stats/mood/MoodStatsSection';
+import { PlanStatsSection } from '../components/stats/plan/PlanStatsSection';
 import { HeatLegend } from '../components/stats/Heatmap';
 import { daysFor, useCheckIns, useCompletions, useDoneIndex, useHabits } from '../db/DbContext';
 import { rateValue, statsOverview } from '../domain/stats';
@@ -104,6 +105,7 @@ export function StatsPage() {
         </div>
       )}
 
+      <PlanStatsSection />
       <MoodStatsSection habits={habits} doneByHabit={doneByHabit} />
     </>
   );

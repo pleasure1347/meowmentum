@@ -1,3 +1,5 @@
+import type { PlanTask } from '../domain/planner';
+import { addClass, addTask, setTaskDone } from './plannerRepo';
 import type { FocusSession } from '../domain/focus';
 import type { MoodLevel, MoodTag } from '../domain/journal';
 import type { Translate } from '../i18n';
@@ -140,6 +142,47 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
       }
     }
   });
+
+  // Today's plan for the screenshots: one done, one now-ish, one later; and a weekly class.
+  const hour = new Date().getHours();
+  const startAt = (h: number) => `${String(Math.min(Math.max(h, 0), 22)).padStart(2, '0')}:00`;
+  const first = await addTask(db, { date: today, title: t('demo.planReading'), start: startAt(hour - 2), minutes: 30 }, today, at(today, 7));
+  await setTaskDone(db, first.id, true, today, at(today, 8));
+  await addTask(db, { date: today, title: t('demo.planReport'), start: startAt(hour), minutes: 60 }, today, at(today, 7));
+  await addTask(db, { date: today, title: t('demo.planGym'), start: startAt(hour + 2), minutes: 45 }, today, at(today, 7));
+  await addClass(db, { title: t('demo.planClass'), weekdays: [0, 2, 4], start: '09:00', minutes: 90 }, at(start, 9));
+  await addTask(db, { date: today, title: t('demo.planLunch'), start: '12:30', minutes: 45, kind: 'block' }, today, at(today, 7));
+
+  // Six weeks of past plans for the stats page, on their own random stream.
+  const planRandom = seededRandom(20261225);
+  const titles = ['demo.planReading', 'demo.planReport', 'demo.planGym'] as const;
+  const history: PlanTask[] = [];
+  for (let back = 42; back >= 1; back--) {
+    const d = addDays(today, -back);
+    if (planRandom() > (weekdayIndex(d) >= 5 ? 0.45 : 0.8)) continue;
+    const count = 1 + Math.floor(planRandom() * 3);
+    for (let i = 0; i < count; i++) {
+      const roll = planRandom();
+      const startHour = 9 + Math.floor(planRandom() * 10);
+      history.push({
+        id: `demo-plan-${back}-${i}`,
+        date: d,
+        kind: 'task',
+        title: t(titles[Math.floor(planRandom() * titles.length)]!),
+        firstStep: '',
+        start: `${String(startHour).padStart(2, '0')}:${planRandom() < 0.5 ? '00' : '30'}`,
+        minutes: [30, 45, 60, 90][Math.floor(planRandom() * 4)]!,
+        doneAt: roll < 0.72 ? at(d, startHour + 1) : null,
+        doneOn: roll < 0.72 ? d : null,
+        // Whatever wasn't done was dropped that evening: the demo leaves nothing hanging.
+        droppedAt: roll >= 0.72 ? at(d, 21) : null,
+        createdAt: at(d, 7),
+        updatedAt: at(d, 21),
+        deletedAt: null,
+      });
+    }
+  }
+  await db.planTasks.bulkAdd(history);
 
   // Spend some of the fish; whatever can't be afforded is skipped.
   const owned: string[] = [];

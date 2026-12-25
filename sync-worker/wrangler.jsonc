@@ -1,0 +1,19 @@
+// Meowmentum sync server (SPEC §14, step 2b). Deploy: npm run sync:deploy
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "meowmentum-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "SYNC", "class_name": "SyncOwner" }]
+  },
+  // SQLite-backed Durable Objects: the kind the Workers Free plan allows.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncOwner"] }],
+  "vars": {
+    // Browser origins that may call the API: the public site, the local app (4747), testing (4748, dev), the Windows app.
+    "ALLOWED_ORIGINS": "https://pleasure1347.github.io,http://localhost:4747,http://localhost:4748,http://localhost:5173,app://meowmentum"
+  },
+  // The one-time SETUP_CODE is a secret (wrangler secret put SETUP_CODE), never here.
+  "observability": { "enabled": true }
+}

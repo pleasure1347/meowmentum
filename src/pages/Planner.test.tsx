@@ -1,0 +1,240 @@
+// @vitest-environment happy-dom
+import 'fake-indexeddb/auto';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MeowmentumDB } from '../db/db';
+import { loadWallet, walletTables } from '../db/economyRepo';
+import { addClass, addTask } from '../db/plannerRepo';
+import { renderApp, testDb } from '../test/renderApp';
+
+let db: MeowmentumDB | undefined;
+
+const TODAY = '2026-12-21'; // a Monday
+const TOMORROW = '2026-12-22';
+/** Local time on the test day. */
+const at = (h: number, m = 0, day = 21) => new Date(2026, 11, day, h, m);
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true;
+});
+
+beforeEach(() => {
+  // Only the clock is fake: timers stay real so the screens keep updating.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(at(10));
+});
+
+afterEach(async () => {
+  cleanup();
+  vi.useRealTimers();
+  await db?.delete();
+  db = undefined;
+});
+
+const card = async () => within((await screen.findByRole('heading', { name: /今天的计划|今晚/ })).closest('section')!);
+const fish = async () => (await db!.transaction('r', walletTables(db!), () => loadWallet(db!))).fish;
+
+async function seeded() {
+  db = testDb();
+  await db.open();
+  return db;
+}
+
+describe('Today plan card', () => {
+  it('starts empty, adds a task with a time, shows it as the thing to do now, and pays +2 when done', async () => {
+    const user = userEvent.setup();
+    const app = renderApp('/');
+    db = app.db;
+
+    const c = await card();
+    expect(c.getByText('今天还没有计划')).toBeTruthy();
+    await user.click(c.getByRole('button', { name: '写下今天的事' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '添加一件事' });
+    await user.type(within(dialog).getByLabelText('要做什么'), 'Write report');
+    // Starts at the next free quarter hour: 10:00.
+    expect((within(dialog).getByLabelText('开始') as HTMLInputElement).value).toBe('10:00');
+    await user.click(within(dialog).getByRole('button', { name: '1 小时' }));
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+
+    const hero = await screen.findByTestId('plan-hero');
+    expect(hero.textContent).toContain('现在做这件');
+    expect(hero.textContent).toContain('Write report');
+    expect(hero.textContent).toContain('10:00–11:00');
+
+    await user.click(within(hero).getByRole('button', { name: /^完成/ }));
+    await waitFor(async () => expect(await fish()).toBe(2));
+    expect((await card()).getByText('今天的计划都完成了')).toBeTruthy();
+  });
+
+  it('holds three unfinished tasks a day', async () => {
+    const d = await seeded();
+    for (const [title, start] of [['A', '11:00'], ['B', '12:00'], ['C', '13:00']] as const) await addTask(d, { date: TODAY, title, start, minutes: 30 }, TODAY);
+    renderApp('/', d);
+
+    const hero = await screen.findByTestId('plan-hero');
+    expect(hero.textContent).toContain('下一件 · 1 小时 0 分后开始');
+    expect(hero.textContent).toContain('之后还有 2 件');
+    // No room: the card offers no "add".
+    expect((await card()).queryByRole('button', { name: '添加' })).toBeNull();
+  });
+
+  it('a task whose time has passed can be replanned from now', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    const task = await addTask(d, { date: TODAY, title: 'Reply messages', start: '08:00', minutes: 30 }, TODAY);
+    vi.setSystemTime(at(10, 5));
+    renderApp('/', d);
+
+    const hero = await screen.findByTestId('plan-hero');
+    expect(hero.textContent).toContain('时间过了，还没做');
+    await user.click(within(hero).getByRole('button', { name: '从现在重排' }));
+    await waitFor(async () => expect((await d.planTasks.get(task.id))?.start).toBe('10:15'));
+    expect((await screen.findByTestId('plan-hero')).textContent).toContain('下一件');
+  });
+
+  it('in the evening, asks about today’s leftovers and plans tomorrow', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    const task = await addTask(d, { date: TODAY, title: 'Read', start: '15:00', minutes: 30 }, TODAY);
+    vi.setSystemTime(at(21));
+    renderApp('/', d);
+
+    const c = await card();
+    expect(c.getByRole('heading', { name: '今晚 · 规划明天' })).toBeTruthy();
+    expect(c.getByText('今天还没做的')).toBeTruthy();
+    await user.click(c.getByRole('button', { name: '移到明天' }));
+    await waitFor(async () => expect((await d.planTasks.get(task.id))?.date).toBe(TOMORROW));
+    // It now shows under tomorrow, at its time.
+    await waitFor(() => expect(c.getByText('15:00–15:30')).toBeTruthy());
+
+    await user.click(c.getByRole('button', { name: '规划明天' }));
+    const dialog = await screen.findByRole('dialog', { name: '添加一件事' });
+    expect(within(dialog).getByRole('button', { name: /明天/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('the next morning, earlier leftovers wait for a choice: move to today, or drop', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    const keep = await addTask(d, { date: TODAY, title: 'Keep', start: '15:00', minutes: 30 }, TODAY);
+    const drop = await addTask(d, { date: TODAY, title: 'Drop', start: '16:00', minutes: 30 }, TODAY);
+    vi.setSystemTime(at(9, 0, 22));
+    renderApp('/', d);
+
+    const c = await card();
+    expect(c.getByText('之前有 2 件没做完')).toBeTruthy();
+    const rowOf = (name: string) => c.getByText(name).closest('li')!;
+    await user.click(within(rowOf('Keep')).getByRole('button', { name: '移到今天' }));
+    await user.click(within(rowOf('Drop')).getByRole('button', { name: '不做了' }));
+    await waitFor(async () => {
+      expect((await d.planTasks.get(keep.id))?.date).toBe(TOMORROW);
+      expect((await d.planTasks.get(drop.id))?.droppedAt).not.toBeNull();
+    });
+    expect((await screen.findByTestId('plan-hero')).textContent).toContain('Keep');
+  });
+});
+
+describe('Plan page', () => {
+  it('shows the day as a timeline with the week’s classes, and adds a class', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    await addTask(d, { date: TODAY, title: 'Write report', start: '09:30', minutes: 60 }, TODAY);
+    await addClass(d, { title: 'Statistics', weekdays: [0], start: '09:00', minutes: 90 });
+    renderApp('/plan', d);
+
+    const timeline = await screen.findByTestId('timeline');
+    await waitFor(() => expect(within(timeline).getAllByTestId(/^block-/)).toHaveLength(2));
+    // They overlap: the task says so (the class is fixed).
+    expect(within(timeline).getAllByLabelText('和别的时段重叠')).toHaveLength(1);
+    expect(screen.getByText('本周完成 0/1')).toBeTruthy();
+
+    // Tuesday has no class.
+    await user.click(screen.getByRole('button', { name: '后一天' }));
+    await waitFor(() => expect(within(timeline).queryAllByTestId('block-class')).toHaveLength(0));
+
+    await user.click(screen.getByRole('button', { name: '添加固定时段' }));
+    const dialog = await screen.findByRole('dialog', { name: '添加固定时段' });
+    await user.type(within(dialog).getByLabelText('名字'), 'Lab');
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('至少选一天');
+    await user.click(within(dialog).getByRole('button', { name: '周二' }));
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+    await waitFor(() => expect(within(timeline).getAllByTestId('block-class')).toHaveLength(1));
+    expect(screen.getByText(/周二 · 09:00–10:30/)).toBeTruthy();
+  });
+
+  it('marks a task done from its block', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    await addTask(d, { date: TODAY, title: 'Write report', start: '10:00', minutes: 60 }, TODAY);
+    renderApp('/plan', d);
+
+    await user.click(await screen.findByRole('checkbox', { name: '完成「Write report」' }));
+    await waitFor(async () => expect(await fish()).toBe(2));
+  });
+});
+
+describe('Blocks, first steps and the morning question', () => {
+  it('a block (lunch) takes time on the timeline but no task slot; a first step shows with "do this now"', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    for (const [title, start] of [['A', '11:00'], ['B', '12:00'], ['C', '13:00']] as const) await addTask(d, { date: TODAY, title, start, minutes: 30, firstStep: title === 'A' ? 'Open Word' : '' }, TODAY);
+    renderApp('/plan', d);
+
+    // Three tasks already: "add" opens on blocked time.
+    await user.click(await screen.findByRole('button', { name: '添加' }));
+    const dialog = await screen.findByRole('dialog', { name: '占用一段时间' });
+    await user.type(within(dialog).getByLabelText('名字'), 'Lunch');
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+    await waitFor(async () => expect((await d.planTasks.toArray()).find((x) => x.title === 'Lunch')?.kind).toBe('block'));
+    expect(within(screen.getByTestId('timeline')).getAllByTestId('block-block')).toHaveLength(1);
+  });
+
+  it('shows the first step on the Today card', async () => {
+    const d = await seeded();
+    await addTask(d, { date: TODAY, title: 'Write report', start: '10:00', minutes: 60, firstStep: 'Open Word' }, TODAY);
+    renderApp('/', d);
+    const hero = await screen.findByTestId('plan-hero');
+    expect(hero.textContent).toContain('第一步');
+    expect(hero.textContent).toContain('Open Word');
+    expect(screen.getByTestId('day-strip')).toBeTruthy();
+  });
+
+  it('on the first open of a day with nothing planned, asks for one thing (skippable, once a day)', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('purrsist.tourSeen', '1');
+    localStorage.removeItem('purrsist.planPrompted');
+    const app = renderApp('/', testDb(), { planPrompt: true });
+    db = app.db;
+
+    const dialog = await screen.findByRole('dialog', { name: '今天先做哪一件？' });
+    await user.click(within(dialog).getByRole('button', { name: '先跳过' }));
+    expect(localStorage.getItem('purrsist.planPrompted')).toBe(TODAY);
+    cleanup();
+
+    renderApp('/', app.db, { planPrompt: true });
+    await screen.findByTestId('timeline').catch(() => null);
+    await card();
+    expect(screen.queryByRole('dialog', { name: '今天先做哪一件？' })).toBeNull();
+    localStorage.removeItem('purrsist.planPrompted');
+  });
+});
+
+describe('Plan stats', () => {
+  it('shows the plan section on the Stats page; days without a plan are not misses', async () => {
+    const d = await seeded();
+    const a = await addTask(d, { date: TODAY, title: 'A', start: '10:00', minutes: 60 }, TODAY);
+    await addTask(d, { date: TODAY, title: 'B', start: '14:00', minutes: 30 }, TODAY);
+    await d.planTasks.update(a.id, { doneAt: 1, doneOn: TODAY });
+    renderApp('/stats', d);
+
+    const section = within((await screen.findByRole('heading', { name: '计划' })).closest('section')!);
+    expect(section.getAllByText('50%').length).toBeGreaterThan(0);
+    expect(section.getByText('计划的 2 件里完成 1 件')).toBeTruthy();
+    expect(section.getByText('有计划的日子 1 天；没计划的不算')).toBeTruthy();
+    expect(section.getByText('每天：计划和完成')).toBeTruthy();
+    expect(section.getByText('最近四个月')).toBeTruthy();
+  });
+});

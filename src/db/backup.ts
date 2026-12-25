@@ -3,6 +3,7 @@ import { isHabitColor } from '../domain/habitColors';
 import type { LedgerEntry } from '../domain/economy';
 import { isFocusGoal, type FocusSession } from '../domain/focus';
 import { isMoodLevel, isMoodTag, type JournalEntry } from '../domain/journal';
+import { blockError, isPlanKind, isWeekdays, type PlanClass, type PlanTask } from '../domain/planner';
 import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 import type { MeowmentumDB } from './db';
@@ -13,9 +14,10 @@ export const BACKUP_APP = 'purrsist';
  * v2 (phase 3) adds check-ins and the ledger; v3 (phase 4) adds sleep records
  * and `habit.autoCheck`; v4 (phase 5) adds focus sessions and
  * `habit.focusGoal`; v6 (phase 11) adds mood / journal entries; v7 adds
- * their feelings (tags). Older files import with those empty / null.
+ * their feelings (tags); v8 adds the planner (tasks and weekly classes).
+ * Older files import with those empty / null.
  */
-export const BACKUP_SCHEMA_VERSION = 7;
+export const BACKUP_SCHEMA_VERSION = 8;
 
 export interface BackupFile {
   app: typeof BACKUP_APP;
@@ -30,6 +32,8 @@ export interface BackupFile {
     sleep: SleepRecord[];
     focusSessions: FocusSession[];
     journal: JournalEntry[];
+    planTasks: PlanTask[];
+    planClasses: PlanClass[];
   };
 }
 
@@ -46,7 +50,7 @@ export class BackupError extends Error {
 
 /** Full snapshot, tombstones included, so a restore is exact. */
 export async function createBackup(db: MeowmentumDB, now = new Date()): Promise<BackupFile> {
-  const [habits, completions, kv, checkIns, ledger, sleep, focusSessions, journal] = await Promise.all([
+  const [habits, completions, kv, checkIns, ledger, sleep, focusSessions, journal, planTasks, planClasses] = await Promise.all([
     db.habits.toArray(),
     db.completions.toArray(),
     db.kv.toArray(),
@@ -55,12 +59,14 @@ export async function createBackup(db: MeowmentumDB, now = new Date()): Promise<
     db.sleep.toArray(),
     db.focusSessions.toArray(),
     db.journal.toArray(),
+    db.planTasks.toArray(),
+    db.planClasses.toArray(),
   ]);
   return {
     app: BACKUP_APP,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
-    data: { habits, completions, kv, checkIns, ledger, sleep, focusSessions, journal },
+    data: { habits, completions, kv, checkIns, ledger, sleep, focusSessions, journal, planTasks, planClasses },
   };
 }
 
@@ -183,6 +189,37 @@ function isJournalEntry(r: unknown): r is JournalEntry {
   );
 }
 
+function isPlanTask(r: unknown): r is PlanTask {
+  return (
+    isObj(r) &&
+    isStr(r.id) &&
+    isDateStr(r.date) &&
+    isStr(r.title) &&
+    isStr(r.start) &&
+    isNum(r.minutes) &&
+    blockError({ title: r.title, start: r.start, minutes: r.minutes }) === null &&
+    isNumOrNull(r.doneAt) &&
+    (r.doneOn === null || isDateStr(r.doneOn)) &&
+    isNumOrNull(r.droppedAt) &&
+    (r.kind === undefined || isPlanKind(r.kind)) &&
+    (r.firstStep === undefined || isStr(r.firstStep)) &&
+    isSync(r)
+  );
+}
+
+function isPlanClass(r: unknown): r is PlanClass {
+  return (
+    isObj(r) &&
+    isStr(r.id) &&
+    isStr(r.title) &&
+    isStr(r.start) &&
+    isNum(r.minutes) &&
+    blockError({ title: r.title, start: r.start, minutes: r.minutes }) === null &&
+    isWeekdays(r.weekdays) &&
+    isSync(r)
+  );
+}
+
 function isKeyValue(r: unknown): r is KeyValue {
   return isObj(r) && isStr(r.key) && isNum(r.updatedAt) && 'value' in r;
 }
@@ -195,7 +232,7 @@ export function parseBackup(raw: unknown): BackupFile {
   if (raw.schemaVersion > BACKUP_SCHEMA_VERSION) throw new BackupError('newer-version');
   const data = raw.data;
   if (!isObj(data)) throw new BackupError('invalid');
-  const { habits, completions, kv = [], checkIns = [], ledger = [], sleep = [], focusSessions = [], journal = [] } = data;
+  const { habits, completions, kv = [], checkIns = [], ledger = [], sleep = [], focusSessions = [], journal = [], planTasks = [], planClasses = [] } = data;
   if (
     !Array.isArray(habits) ||
     !Array.isArray(completions) ||
@@ -205,6 +242,8 @@ export function parseBackup(raw: unknown): BackupFile {
     !Array.isArray(sleep) ||
     !Array.isArray(focusSessions) ||
     !Array.isArray(journal) ||
+    !Array.isArray(planTasks) ||
+    !Array.isArray(planClasses) ||
     !habits.every(isHabit) ||
     !completions.every(isCompletion) ||
     !kv.every(isKeyValue) ||
@@ -212,7 +251,9 @@ export function parseBackup(raw: unknown): BackupFile {
     !ledger.every(isLedgerEntry) ||
     !sleep.every(isSleepRecord) ||
     !focusSessions.every(isFocusSession) ||
-    !journal.every(isJournalEntry)
+    !journal.every(isJournalEntry) ||
+    !planTasks.every(isPlanTask) ||
+    !planClasses.every(isPlanClass)
   ) {
     throw new BackupError('invalid');
   }
@@ -228,13 +269,13 @@ export function parseBackup(raw: unknown): BackupFile {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,
     exportedAt: raw.exportedAt,
-    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })) },
+    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })), planTasks: planTasks.map((x) => ({ ...x, kind: x.kind ?? 'task', firstStep: x.firstStep ?? '' })), planClasses },
   };
 }
 
 /** Replace everything on this device with the backup, atomically. */
 export async function restoreBackup(db: MeowmentumDB, backup: BackupFile) {
-  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep, db.focusSessions, db.journal];
+  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep, db.focusSessions, db.journal, db.planTasks, db.planClasses];
   await db.transaction('rw', tables, async () => {
     await Promise.all(tables.map((t) => t.clear()));
     await db.habits.bulkPut(backup.data.habits);
@@ -245,6 +286,8 @@ export async function restoreBackup(db: MeowmentumDB, backup: BackupFile) {
     await db.sleep.bulkPut(backup.data.sleep);
     await db.focusSessions.bulkPut(backup.data.focusSessions);
     await db.journal.bulkPut(backup.data.journal);
+    await db.planTasks.bulkPut(backup.data.planTasks);
+    await db.planClasses.bulkPut(backup.data.planClasses);
   });
 }
 

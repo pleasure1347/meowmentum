@@ -11,6 +11,8 @@ import { FocusSummaryRow } from '../components/focus/FocusSummaryRow';
 import { useSleepForm } from '../components/sleep/SleepFormProvider';
 import { SleepSummaryRow } from '../components/sleep/SleepSummaryRow';
 import { TodayMoodCard } from '../components/journal/TodayMoodCard';
+import { TodayPlanCard } from '../components/planner/TodayPlanCard';
+import { DailyPlanPrompt } from '../components/planner/DailyPlanPrompt';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
 import { HabitRow } from '../components/habit/HabitRow';
 import { PinnedHabitCard } from '../components/habit/PinnedHabitCard';
@@ -105,6 +107,12 @@ export function TodayPage() {
         </div>
         {active.length > 0 ? <TodayProgress done={done} total={active.length} /> : null}
       </header>
+
+      {/* The day's plan leads: "do this now" is the first thing seen (SPEC §5c). */}
+      <div className="mb-4">
+        <TodayPlanCard />
+        <DailyPlanPrompt />
+      </div>
 
       {/* Phones and narrow windows: check-in, then the habits, then sleep and focus.
           Big screens: the habits on the left, in view at once; the rest beside them. */}

@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import type { PlanClass, PlanTask } from '../domain/planner';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
 import type { FocusSession, FocusSettings } from '../domain/focus';
@@ -143,4 +144,16 @@ export function useShop(): ShopState | undefined {
 export function useMilestones(): Milestone[] | undefined {
   const db = useDb();
   return useLiveQuery(() => db.transaction('r', milestoneTables(db), () => loadMilestones(db)), [db]);
+}
+
+/** Planner tasks, deleted ones left out (dropped ones kept: they count for the week). */
+export function usePlanTasks(): PlanTask[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.planTasks.toArray()).filter((t) => t.deletedAt === null), [db]);
+}
+
+/** Weekly fixed blocks (classes), deleted ones left out. */
+export function usePlanClasses(): PlanClass[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.planClasses.toArray()).filter((c) => c.deletedAt === null), [db]);
 }

@@ -26,7 +26,18 @@ export type DomainErrorCode =
   | 'journal-date'
   | 'journal-mood'
   | 'journal-too-long'
-  | 'journal-tag';
+  | 'journal-tag'
+  | 'plan-title-empty'
+  | 'plan-title-too-long'
+  | 'plan-time'
+  | 'plan-length'
+  | 'plan-past-midnight'
+  | 'plan-weekdays'
+  | 'plan-full'
+  | 'plan-date'
+  | 'plan-not-found'
+  | 'plan-done'
+  | 'plan-step-too-long';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {

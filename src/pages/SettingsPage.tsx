@@ -57,6 +57,8 @@ import { setPrivateMode, useHabitLabel, usePrivateMode } from '../lib/privacy';
 import { HabitName } from '../components/habit/HabitName';
 import { openTour } from '../components/guide/tour';
 import { InstallDialog } from '../components/install/InstallDialog';
+import { SyncPanel } from '../components/sync/SyncPanel';
+import { pushEverythingNextSync, useSync } from '../sync/SyncProvider';
 
 const LAST_EXPORT_KEY = 'purrsist.lastExportAt';
 
@@ -73,13 +75,15 @@ export function SettingsPage() {
   const { t } = useI18n();
   const habits = useHabits();
   const archived = (habits ?? []).filter((h) => h.archivedAt !== null);
+  const syncShown = useSync().status !== 'unavailable';
+  const jumps = syncShown ? JUMPS : JUMPS.filter((j) => j.id !== 'sync');
 
   return (
     <>
       <h1 className="pixel pixel-36 text-ink">{t('settings.title')}</h1>
       {/* A long page: jump straight to a section. */}
       <nav aria-label={t('settings.jump')} className="-mx-1 mb-8 mt-4 flex flex-wrap gap-1.5">
-        {JUMPS.map(({ id, label }) => (
+        {jumps.map(({ id, label }) => (
           <a
             key={id}
             href={`#${id}`}
@@ -102,6 +106,11 @@ export function SettingsPage() {
         <FocusSection />
         <SleepSection />
         <AppSection />
+        {syncShown ? (
+          <Section id="sync" title={t('settings.sync')}>
+            <SyncPanel />
+          </Section>
+        ) : null}
         <DataSection />
         <ArchivedSection habits={archived} />
         <AboutSection />
@@ -118,6 +127,7 @@ const JUMPS: { id: string; label: MessageKey }[] = [
   { id: 'focus', label: 'nav.focus' },
   { id: 'sleep', label: 'nav.sleep' },
   { id: 'app', label: 'settings.app' },
+  { id: 'sync', label: 'settings.sync' },
   { id: 'data', label: 'settings.data' },
   { id: 'archived', label: 'settings.archived' },
   { id: 'about', label: 'settings.about' },
@@ -820,6 +830,7 @@ function OpenAtLoginSwitch() {
 
 function DataSection() {
   const db = useDb();
+  const syncedUser = useSync().session !== null;
   const today = useToday();
   const toast = useToast();
   const reportError = useReportError();
@@ -871,7 +882,9 @@ function DataSection() {
 
   return (
     <Section id="data" title={t('settings.data')}>
-      <p className="text-sm leading-relaxed text-ink-2">{t(IS_DESKTOP_APP ? 'settings.dataDesktop' : 'settings.dataLocal')}</p>
+      <p className="text-sm leading-relaxed text-ink-2">
+        {t(syncedUser ? 'settings.dataSynced' : IS_DESKTOP_APP ? 'settings.dataDesktop' : 'settings.dataLocal')}
+      </p>
 
       {/* The Windows app keeps its data in its own folder; nothing clears it, so the browser's persist switch doesn't apply. */}
       {persisted !== null && !IS_DESKTOP_APP ? (
@@ -924,6 +937,7 @@ function DataSection() {
           onConfirm={async () => {
             try {
               await restoreBackup(db, pendingImport);
+              pushEverythingNextSync();
               toast({ message: t('import.done') });
             } catch (error) {
               reportError(error);

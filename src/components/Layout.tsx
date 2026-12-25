@@ -8,6 +8,7 @@ import { AutoBackupRunner } from './backup/AutoBackupRunner';
 import { DemoBanner } from './demo/DemoBanner';
 import { WelcomeTour } from './guide/WelcomeTour';
 import { InstallButton } from './install/InstallButton';
+import { PlanReminder } from './planner/PlanReminder';
 import { ReminderWatcher } from './reminders/ReminderWatcher';
 import { MilestoneCelebration } from './celebrate/MilestoneCelebration';
 import { useFocus, useFocusNow } from './focus/FocusProvider';
@@ -183,6 +184,7 @@ export function Layout() {
       <MilestoneCelebration />
       <WelcomeTour />
       <ReminderWatcher />
+      <PlanReminder />
       <AutoBackupRunner />
       {/* A new page starts at its top (Back returns to where you were), not at the last page's scroll. */}
       <ScrollRestoration />

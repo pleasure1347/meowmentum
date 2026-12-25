@@ -1,6 +1,7 @@
 import type { DateStr } from '../lib/dates';
 import { FOCUS_FISH, isFinished } from './focus';
 import { entryFish, type WalletJournal } from './journal';
+import { PLAN_FISH, taskEarns, type PlanTask } from './planner';
 import { SLEEP_FISH } from './sleep';
 import type { CompletionSource, SyncFields } from './types';
 
@@ -29,6 +30,8 @@ export interface WalletSources {
   milestones: readonly { fish: number }[];
   /** Mood and journal entries: today's mood +2, today's written journal +3 (SPEC §5b). */
   journals?: readonly WalletJournal[];
+  /** Planner tasks: each one done on its own day +2 (SPEC §5c). */
+  plans?: readonly Pick<PlanTask, 'kind' | 'date' | 'doneAt' | 'doneOn' | 'deletedAt' | 'droppedAt'>[];
 }
 
 export interface WalletCompletion {
@@ -45,7 +48,7 @@ export interface WalletCompletion {
  */
 export const completionEarns = (c: WalletCompletion): boolean => c.deletedAt === null && !(c.auto && c.source === 'backfill');
 
-export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions, milestones, journals = [] }: WalletSources): Wallet {
+export function computeWallet({ checkIns, completions, ledger, sleeps, focusSessions, milestones, journals = [], plans = [] }: WalletSources): Wallet {
   const wallet: Wallet = { fish: completions.filter(completionEarns).length * HABIT_FISH, clovers: 0, cards: 0 };
   for (const c of checkIns) {
     if (c.deletedAt !== null) continue;
@@ -66,6 +69,7 @@ export function computeWallet({ checkIns, completions, ledger, sleeps, focusSess
   }
   for (const m of milestones) wallet.fish += m.fish;
   for (const j of journals) wallet.fish += entryFish(j);
+  for (const p of plans) if (taskEarns(p)) wallet.fish += PLAN_FISH;
   return wallet;
 }
 

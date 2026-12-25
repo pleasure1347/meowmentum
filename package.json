@@ -9,9 +9,9 @@
   "scripts": {
     "start": "npm run build && node node_modules/vite/bin/vite.js preview --port 4747 --strictPort",
     "dev": "node node_modules/vite/bin/vite.js",
-    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker && node node_modules/vite/bin/vite.js build",
+    "build": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker && node node_modules/typescript/bin/tsc --noEmit -p sync-worker && node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
-    "typecheck": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit && node node_modules/typescript/bin/tsc --noEmit -p activity && node node_modules/typescript/bin/tsc --noEmit -p worker && node node_modules/typescript/bin/tsc --noEmit -p sync-worker",
     "test": "node node_modules/vitest/vitest.mjs run",
     "test:watch": "node node_modules/vitest/vitest.mjs",
     "icons": "node scripts/icons.ts",
@@ -19,7 +19,9 @@
     "desktop:build": "npm run build && node node_modules/electron-builder/cli.js --win --publish never",
     "room:build": "node node_modules/vite/bin/vite.js build -c vite.activity.config.ts",
     "room:dev": "npm run room:build && node scripts/room-dev.mjs",
-    "room:deploy": "npm run room:build && node node_modules/wrangler/bin/wrangler.js deploy -c worker/wrangler.jsonc"
+    "room:deploy": "npm run room:build && node node_modules/wrangler/bin/wrangler.js deploy -c worker/wrangler.jsonc",
+    "sync:dev": "node node_modules/wrangler/bin/wrangler.js dev -c sync-worker/wrangler.jsonc --port 8788",
+    "sync:deploy": "node node_modules/wrangler/bin/wrangler.js deploy -c sync-worker/wrangler.jsonc"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",

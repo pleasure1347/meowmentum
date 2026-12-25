@@ -7,11 +7,11 @@ import type { CheckIn } from '../domain/types';
 import type { MeowmentumDB } from './db';
 
 /** Every table the wallet is summed from. A transaction that reads the wallet must include all of them. */
-export const walletTables = (db: MeowmentumDB) => [db.habits, db.checkIns, db.completions, db.ledger, db.sleep, db.focusSessions, db.journal];
+export const walletTables = (db: MeowmentumDB) => [db.habits, db.checkIns, db.completions, db.ledger, db.sleep, db.focusSessions, db.journal, db.planTasks];
 
 /** Sum the wallet from records. Call inside a transaction that includes `walletTables`. */
 export async function loadWallet(db: MeowmentumDB): Promise<Wallet> {
-  const [habits, checkIns, completions, ledger, sleeps, focusSessions, journals] = await Promise.all([
+  const [habits, checkIns, completions, ledger, sleeps, focusSessions, journals, plans] = await Promise.all([
     db.habits.toArray(),
     db.checkIns.toArray(),
     db.completions.toArray(),
@@ -19,6 +19,7 @@ export async function loadWallet(db: MeowmentumDB): Promise<Wallet> {
     db.sleep.toArray(),
     db.focusSessions.toArray(),
     db.journal.toArray(),
+    db.planTasks.toArray(),
   ]);
   // Habits checked from sleep records, deleted ones included (their marks are tombstoned with them).
   const auto = new Set(habits.filter((h) => h.autoCheck != null).map((h) => h.id));
@@ -30,6 +31,7 @@ export async function loadWallet(db: MeowmentumDB): Promise<Wallet> {
     focusSessions,
     milestones: reachedMilestones({ habits, completions, checkIns, focusSessions }),
     journals,
+    plans,
   });
 }
 
