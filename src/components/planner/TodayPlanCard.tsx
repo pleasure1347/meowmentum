@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Check, ChevronRight, ListTodo, Play, Plus, RotateCcw } from 'lucide-react';
-import { usePlanClasses, usePlanTasks } from '../../db/DbContext';
+import { usePlanClasses, usePlanIdeas, usePlanTasks } from '../../db/DbContext';
 import {
   blocksFor,
   canAddTask,
@@ -17,6 +17,7 @@ import {
   tasksOn,
   weekCount,
   type Block,
+  type PlanIdea,
   type PlanTask,
 } from '../../domain/planner';
 import { fromMinutes } from '../../domain/sleep';
@@ -39,6 +40,7 @@ const timeRange = (b: Pick<Block, 'start' | 'end'>) => `${fromMinutes(b.start)}â
 export function TodayPlanCard() {
   const tasks = usePlanTasks();
   const classes = usePlanClasses();
+  const ideas = usePlanIdeas();
   const today = useToday();
   const now = useNowMinutes();
   const { t } = useI18n();
@@ -84,6 +86,8 @@ export function TodayPlanCard() {
           tomorrows={tasksOn(tasks, tomorrow).filter(isTask).sort((a, b) => a.start.localeCompare(b.start))}
           canAdd={canAddTask(tasks, tomorrow)}
           onAdd={() => add(tomorrow)}
+          ideas={ideas ?? []}
+          onPickIdea={(idea) => setForm({ kind: 'task', date: tomorrow, start: suggestStart(blocksFor(tomorrow, tasks, classes), tomorrow, today, now), planKind: 'task', idea })}
           onEdit={(task) => setForm({ kind: 'task', task, date: task.date, start: task.start })}
           running={state.kind === 'now' ? state.block : null}
         />
@@ -310,6 +314,8 @@ function Evening({
   tomorrows,
   canAdd,
   onAdd,
+  ideas,
+  onPickIdea,
   onEdit,
   running,
 }: {
@@ -318,6 +324,8 @@ function Evening({
   tomorrows: PlanTask[];
   canAdd: boolean;
   onAdd: () => void;
+  ideas: PlanIdea[];
+  onPickIdea: (idea: PlanIdea) => void;
   onEdit: (task: PlanTask) => void;
   running: Block | null;
 }) {
@@ -393,6 +401,25 @@ function Evening({
             <Plus size={14} />
             {t('plan.planTomorrow')}
           </Button>
+        ) : null}
+        {canAdd && ideas.length > 0 ? (
+          <div className="mt-2.5">
+            <p className="mb-1.5 text-[12px] text-ink-3">{t('plan.fromList')}</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {ideas.slice(0, 5).map((idea) => (
+                <li key={idea.id} className="min-w-0 max-w-full">
+                  <button
+                    type="button"
+                    onClick={() => onPickIdea(idea)}
+                    className="flex max-w-full items-center gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-[13px] text-ink transition hover:border-accent"
+                  >
+                    <Plus size={12} className="shrink-0 text-ink-3" />
+                    <Title text={idea.title} className="truncate" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </div>
     </div>

@@ -5,7 +5,7 @@
  */
 
 /** The local tables that sync. Sound settings and the focus timer stay per device (SPEC 实现备注). */
-export const SYNC_TABLES = ['habits', 'completions', 'kv', 'checkIns', 'ledger', 'sleep', 'focusSessions', 'journal', 'planTasks', 'planClasses'] as const;
+export const SYNC_TABLES = ['habits', 'completions', 'kv', 'checkIns', 'ledger', 'sleep', 'focusSessions', 'journal', 'planTasks', 'planClasses', 'planIdeas'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export const isSyncTable = (v: unknown): v is SyncTable => typeof v === 'string' && (SYNC_TABLES as readonly string[]).includes(v);

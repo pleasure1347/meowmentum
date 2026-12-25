@@ -13,6 +13,7 @@ import { SleepSummaryRow } from '../components/sleep/SleepSummaryRow';
 import { TodayMoodCard } from '../components/journal/TodayMoodCard';
 import { TodayPlanCard } from '../components/planner/TodayPlanCard';
 import { DailyPlanPrompt } from '../components/planner/DailyPlanPrompt';
+import { WeekReviewCard } from '../components/planner/WeekReviewCard';
 import { HabitFormModal } from '../components/habit/HabitFormModal';
 import { HabitRow } from '../components/habit/HabitRow';
 import { PinnedHabitCard } from '../components/habit/PinnedHabitCard';
@@ -111,6 +112,7 @@ export function TodayPage() {
       {/* The day's plan leads: "do this now" is the first thing seen (SPEC §5c). */}
       <div className="mb-4">
         <TodayPlanCard />
+        <WeekReviewCard />
         <DailyPlanPrompt />
       </div>
 

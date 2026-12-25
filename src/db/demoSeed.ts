@@ -1,5 +1,5 @@
 import type { PlanTask } from '../domain/planner';
-import { addClass, addTask, setTaskDone } from './plannerRepo';
+import { addClass, addIdea, addTask, setTaskDone } from './plannerRepo';
 import type { FocusSession } from '../domain/focus';
 import type { MoodLevel, MoodTag } from '../domain/journal';
 import type { Translate } from '../i18n';
@@ -207,6 +207,8 @@ export async function seedDemo(db: MeowmentumDB, today: DateStr, t: Translate, r
     }
   }
   await db.planTasks.bulkAdd(history);
+  // A few things on the not-yet-timed list.
+  for (const [i, key] of (['demo.idea1', 'demo.idea2', 'demo.idea3', 'demo.idea4'] as const).entries()) await addIdea(db, t(key), at(addDays(today, -4 + i), 20));
 
   // Spend some of the fish; whatever can't be afforded is skipped.
   const owned: string[] = [];

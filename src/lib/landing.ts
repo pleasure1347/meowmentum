@@ -21,7 +21,7 @@ export function markLandingSeen() {
 
 /** Anything the person has ever recorded here (settings alone don't count). */
 export async function hasAnyRecords(db: MeowmentumDB): Promise<boolean> {
-  const tables = [db.habits, db.completions, db.checkIns, db.ledger, db.sleep, db.focusSessions, db.journal, db.planTasks, db.planClasses];
+  const tables = [db.habits, db.completions, db.checkIns, db.ledger, db.sleep, db.focusSessions, db.journal, db.planTasks, db.planClasses, db.planIdeas];
   for (const table of tables) if ((await table.count()) > 0) return true;
   return false;
 }

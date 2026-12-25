@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { PlanClass, PlanTask } from '../domain/planner';
+import type { PlanClass, PlanIdea, PlanTask } from '../domain/planner';
 import type { DateStr } from '../lib/dates';
 import type { Wallet } from '../domain/economy';
 import type { FocusSession, FocusSettings } from '../domain/focus';
@@ -153,6 +153,12 @@ export function usePlanTasks(): PlanTask[] | undefined {
 }
 
 /** Weekly fixed blocks (classes), deleted ones left out. */
+/** The not-yet-timed list, oldest first. */
+export function usePlanIdeas(): PlanIdea[] | undefined {
+  const db = useDb();
+  return useLiveQuery(async () => (await db.planIdeas.toArray()).filter((i) => i.deletedAt === null).sort((a, b) => a.createdAt - b.createdAt), [db]);
+}
+
 export function usePlanClasses(): PlanClass[] | undefined {
   const db = useDb();
   return useLiveQuery(async () => (await db.planClasses.toArray()).filter((c) => c.deletedAt === null), [db]);

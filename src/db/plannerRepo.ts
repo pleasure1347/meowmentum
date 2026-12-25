@@ -4,11 +4,14 @@ import {
   blockError,
   canAddTask,
   FIRST_STEP_MAX,
+  ideaError,
   isOpen,
   isWeekdays,
+  MAX_IDEAS,
   rescheduleFromNow,
   type BlockInput,
   type PlanClass,
+  type PlanIdea,
   type PlanKind,
   type PlanTask,
 } from '../domain/planner';
@@ -165,4 +168,33 @@ export async function updateClass(db: MeowmentumDB, id: string, input: ClassInpu
 
 export async function deleteClass(db: MeowmentumDB, id: string, now = Date.now()) {
   await db.planClasses.update(id, { deletedAt: now, updatedAt: now });
+}
+
+// ── The not-yet-timed list ─────────────────────────────────────────────────
+
+/** Jot something down without a day or time (at most 30 on the list). */
+export async function addIdea(db: MeowmentumDB, title: string, now = Date.now()): Promise<PlanIdea> {
+  return db.transaction('rw', db.planIdeas, async () => {
+    const live = (await db.planIdeas.toArray()).filter((i) => i.deletedAt === null).length;
+    const code = ideaError(title, live);
+    if (code) throw new DomainError(code, { max: code === 'plan-ideas-full' ? MAX_IDEAS : 80 });
+    const idea: PlanIdea = { id: crypto.randomUUID(), title: title.trim(), createdAt: now, updatedAt: now, deletedAt: null };
+    await db.planIdeas.add(idea);
+    return idea;
+  });
+}
+
+export async function deleteIdea(db: MeowmentumDB, id: string, now = Date.now()) {
+  await db.planIdeas.update(id, { deletedAt: now, updatedAt: now });
+}
+
+/** Give a list item a day and time: it becomes a task (same rules as adding one) and leaves the list. */
+export async function scheduleIdea(db: MeowmentumDB, id: string, input: TaskInput, today: DateStr, now = Date.now()): Promise<PlanTask> {
+  return db.transaction('rw', db.planTasks, db.planIdeas, async () => {
+    const idea = await db.planIdeas.get(id);
+    if (!idea || idea.deletedAt !== null) throw new DomainError('plan-not-found');
+    const task = await addTask(db, input, today, now);
+    await db.planIdeas.update(id, { deletedAt: now, updatedAt: now });
+    return task;
+  });
 }

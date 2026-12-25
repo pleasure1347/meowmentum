@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import 'fake-indexeddb/auto';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOCUS_TIMER_KEY } from '../components/focus/FocusProvider';
 import type { MeowmentumDB } from '../db/db';
 import { loadWallet, walletTables } from '../db/economyRepo';
-import { addClass, addTask } from '../db/plannerRepo';
+import { addClass, addIdea, addTask } from '../db/plannerRepo';
+import { IDEA_MIME } from '../components/planner/IdeaList';
 import { renderApp, testDb } from '../test/renderApp';
 
 let db: MeowmentumDB | undefined;
@@ -274,5 +275,98 @@ describe('Plan stats: estimates and where the time went', () => {
     // The pomodoro it started belongs to the task.
     await waitFor(() => expect(JSON.parse(localStorage.getItem(FOCUS_TIMER_KEY) ?? 'null')?.run?.taskId).toBe(x.id));
     localStorage.removeItem(FOCUS_TIMER_KEY);
+  });
+});
+
+describe('The not-yet-timed list', () => {
+  it('jots a thing down on the planner, then a tap gives it a time and it leaves the list', async () => {
+    const user = userEvent.setup();
+    const d = await seeded();
+    renderApp('/plan', d);
+    const list = within((await screen.findByRole('heading', { name: /还没定时间/ })).closest('section')!);
+    await user.type(list.getByLabelText('想到要做的事…'), 'Tidy the desk{Enter}');
+    await user.click(await list.findByRole('button', { name: '给「Tidy the desk」排时间' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '添加一件事' });
+    expect((within(dialog).getByLabelText('要做什么') as HTMLInputElement).value).toBe('Tidy the desk');
+    expect((within(dialog).getByLabelText('开始') as HTMLInputElement).value).toBe('10:00');
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+
+    await waitFor(async () => expect((await d.planTasks.toArray()).map((x) => [x.title, x.start])).toEqual([['Tidy the desk', '10:00']]));
+    await waitFor(() => expect(list.queryByRole('button', { name: '给「Tidy the desk」排时间' })).toBeNull());
+    expect(await d.planIdeas.filter((x) => x.deletedAt === null).count()).toBe(0);
+  });
+
+  it('an item dropped on the timeline becomes a half-hour task at that time', async () => {
+    const d = await seeded();
+    const idea = await addIdea(d, 'Answer emails');
+    renderApp('/plan', d);
+    const timeline = await screen.findByTestId('timeline');
+    await screen.findByRole('button', { name: '给「Answer emails」排时间' });
+    // The timeline starts at 07:00 and an hour is 56 px: 3 h 20 min down is 10:20, which lands on 10:15.
+    const dataTransfer = { types: [IDEA_MIME], getData: (k: string) => (k === IDEA_MIME ? idea.id : ''), dropEffect: 'none' };
+    // Built by hand: the test DOM drops clientY from drag events.
+    const drag = (type: string) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(e, { dataTransfer: { value: dataTransfer }, clientY: { value: 56 * (3 + 20 / 60) } });
+      fireEvent(timeline, e);
+    };
+    drag('dragover');
+    expect(await screen.findByText('放在 10:15')).toBeTruthy();
+    drag('drop');
+    await waitFor(async () => expect((await d.planTasks.toArray()).map((x) => [x.title, x.start, x.minutes])).toEqual([['Answer emails', '10:15', 30]]));
+    expect((await d.planIdeas.get(idea.id))?.deletedAt).not.toBeNull();
+  });
+
+  it('in the evening, tomorrow can be planned straight from the list', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(at(21));
+    const d = await seeded();
+    await addIdea(d, 'Change the sheets');
+    renderApp('/', d);
+    const c = await card();
+    await user.click(await c.findByRole('button', { name: 'Change the sheets' }));
+    const dialog = await screen.findByRole('dialog', { name: '添加一件事' });
+    expect((within(dialog).getByLabelText('要做什么') as HTMLInputElement).value).toBe('Change the sheets');
+    await user.click(within(dialog).getByRole('button', { name: '添加' }));
+    await waitFor(async () => expect((await d.planTasks.toArray()).map((x) => [x.title, x.date])).toEqual([['Change the sheets', TOMORROW]]));
+  });
+});
+
+describe('The Sunday review', () => {
+  const SUN = 27;
+  it('shows the week’s done tasks and overruns, puts the first thing on Monday, and goes away when done', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(at(10, 0, SUN));
+    const d = await seeded();
+    const ms = (day: number, h: number) => at(h, 0, day).getTime();
+    const a = await addTask(d, { date: '2026-12-27', title: 'Report', start: '11:00', minutes: 30 }, '2026-12-27');
+    await d.planTasks.update(a.id, { date: '2026-12-22', startedAt: ms(22, 9), doneAt: ms(22, 9) + 60 * 60_000, doneOn: '2026-12-22' });
+    const b = await addTask(d, { date: '2026-12-27', title: 'Gym', start: '12:00', minutes: 45 }, '2026-12-27');
+    await d.planTasks.update(b.id, { date: '2026-12-23', doneAt: ms(23, 18), doneOn: '2026-12-23' });
+    await addIdea(d, 'Tidy the desk');
+    renderApp('/', d);
+
+    const review = within(await screen.findByTestId('week-review'));
+    expect(review.getByText('这周排了 2 件，做完 2 件')).toBeTruthy();
+    expect(review.getByText('Gym')).toBeTruthy();
+    expect(within(review.getByTestId('review-overran')).getByText('Report')).toBeTruthy();
+    expect(review.getByText('计划 30 分钟，实际 1 小时')).toBeTruthy();
+
+    await user.click(review.getByRole('button', { name: 'Tidy the desk' }));
+    expect((await review.findByTestId('review-next')).textContent).toContain('周一 09:00 先做：Tidy the desk');
+    const monday = (await d.planTasks.toArray()).find((x) => x.date === '2026-12-28');
+    expect(monday).toMatchObject({ title: 'Tidy the desk', start: '09:00', minutes: 30 });
+
+    await user.click(review.getByRole('button', { name: '看完了' }));
+    await waitFor(() => expect(screen.queryByTestId('week-review')).toBeNull());
+    localStorage.clear();
+  });
+
+  it('is not shown on other days', async () => {
+    const d = await seeded();
+    renderApp('/', d);
+    await card();
+    expect(screen.queryByTestId('week-review')).toBeNull();
   });
 });

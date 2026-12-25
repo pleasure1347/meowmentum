@@ -4,6 +4,8 @@ import {
   estimateBucket,
   estimateStats,
   focusMinutesByTask,
+  isReviewDay,
+  weekReview,
   realMinutes,
   gridLevel,
   planDays,
@@ -156,5 +158,36 @@ describe('pomodoros tied to a task', () => {
     expect(realMinutes(t1, new Map())).toBe(90);
     expect(realMinutes(done({ id: 'b' }), focus)).toBeNull();
     expect(estimateStats([t1], MON, MON, focus).measured[0]?.actual).toBe(37);
+  });
+});
+
+describe('the Sunday review', () => {
+  const SUN = '2026-12-27';
+  it('is offered on Sundays only', () => {
+    expect(isReviewDay(SUN)).toBe(true);
+    expect(isReviewDay('2026-12-26')).toBe(false);
+    expect(isReviewDay('2026-12-21')).toBe(false);
+  });
+
+  it('lists the week’s done tasks and the ones that ran over, worst first', () => {
+    const tasks = [
+      timed('2026-12-22', 30, 60, { id: 'double', title: 'Double' }), // 2×
+      timed('2026-12-23', 60, 80, { id: 'over', title: 'Over' }), // 1.33×
+      timed('2026-12-24', 60, 70, { id: 'fine', title: 'Fine' }), // 1.17×: not over
+      done({ id: 'untimed', date: '2026-12-21', title: 'Untimed' }),
+      done({ id: 'dropped', date: '2026-12-21', droppedAt: 1 }),
+      done({ id: 'lastweek', date: '2026-12-20' }),
+      done({ id: 'block', date: '2026-12-22', kind: 'block' }),
+      task({ id: 'open', date: '2026-12-26' }),
+    ];
+    const r = weekReview(tasks, SUN);
+    expect(r).toMatchObject({ from: '2026-12-21', to: SUN, nextMonday: '2026-12-28', planned: 6, measured: 3 });
+    expect(r.done.map((x) => x.id)).toEqual(['untimed', 'double', 'over', 'fine']);
+    expect(r.overran.map((x) => [x.id, x.planned, x.actual])).toEqual([
+      ['double', 30, 60],
+      ['over', 60, 80],
+    ]);
+    // Pomodoros win over start-to-done.
+    expect(weekReview(tasks, SUN, new Map([['double', 25]])).overran.map((x) => x.id)).toEqual(['over']);
   });
 });

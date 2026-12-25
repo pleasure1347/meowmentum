@@ -1,6 +1,7 @@
 import { addDays, eachDay, startOfWeek, toDateStr, weekdayIndex, type DateStr } from '../lib/dates';
 import type { FocusSession } from './focus';
 import { actualMinutes, isTask, type PlanClass, type PlanTask } from './planner';
+import { toMinutes } from './sleep';
 
 /** Focused minutes per planner task, from pomodoros started for it (finished or given up). */
 export function focusMinutesByTask(sessions: readonly Pick<FocusSession, 'taskId' | 'focusedMs' | 'deletedAt'>[]): Map<string, number> {
@@ -22,7 +23,6 @@ export function realMinutes(t: PlanTask, focus?: ReadonlyMap<string, number>): n
   if (focused !== undefined && focused >= 1) return focused;
   return actualMinutes(t);
 }
-import { toMinutes } from './sleep';
 
 /**
  * Planner statistics (SPEC §5c). Only tasks count (blocks are just taken
@@ -279,4 +279,63 @@ export function topTasks(tasks: readonly PlanTask[], from: DateStr, to: DateStr,
     groups.set(key, g);
   }
   return [...groups.values()].sort((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title)).slice(0, limit);
+}
+
+// ── The Sunday review ──────────────────────────────────────────────────────
+
+/** Real time this far over the plan counts as "ran over" (the 超时 bucket and up). */
+export const OVERRUN_RATIO = 1.25;
+export const REVIEW_OVERRUN_MAX = 3;
+
+export interface ReviewTask {
+  id: string;
+  title: string;
+  date: DateStr;
+}
+
+export interface Overrun extends ReviewTask {
+  planned: number;
+  actual: number;
+}
+
+export interface WeekReview {
+  from: DateStr;
+  to: DateStr;
+  /** The Monday after: where "the first thing next week" goes. */
+  nextMonday: DateStr;
+  planned: number;
+  done: ReviewTask[];
+  /** Done tasks with a real time; "ran over" only speaks about these. */
+  measured: number;
+  /** Ran over the most, worst first (at most three). */
+  overran: Overrun[];
+}
+
+/** The review is offered on Sundays, the week's last day. */
+export const isReviewDay = (today: DateStr) => weekdayIndex(today) === 6;
+
+/** This week (Monday to Sunday) in tasks: what got done, and what took longer than planned. */
+export function weekReview(tasks: readonly PlanTask[], today: DateStr, focus?: ReadonlyMap<string, number>): WeekReview {
+  const from = startOfWeek(today);
+  const to = addDays(from, 6);
+  const week = tasks.filter((t) => t.deletedAt === null && isTask(t) && t.date >= from && t.date <= to);
+  const finished = week.filter((t) => t.doneAt !== null && t.droppedAt === null).sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const overran: Overrun[] = [];
+  let measured = 0;
+  for (const t of finished) {
+    const actual = realMinutes(t, focus);
+    if (actual === null) continue;
+    measured++;
+    if (actual >= t.minutes * OVERRUN_RATIO) overran.push({ id: t.id, title: t.title, date: t.date, planned: t.minutes, actual });
+  }
+  overran.sort((a, b) => b.actual / b.planned - a.actual / a.planned);
+  return {
+    from,
+    to,
+    nextMonday: addDays(from, 7),
+    planned: week.length,
+    done: finished.map((t) => ({ id: t.id, title: t.title, date: t.date })),
+    measured,
+    overran: overran.slice(0, REVIEW_OVERRUN_MAX),
+  };
 }

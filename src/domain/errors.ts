@@ -37,7 +37,8 @@ export type DomainErrorCode =
   | 'plan-date'
   | 'plan-not-found'
   | 'plan-done'
-  | 'plan-step-too-long';
+  | 'plan-step-too-long'
+  | 'plan-ideas-full';
 
 /** A rule violation the UI can explain to the user (translated by code). */
 export class DomainError extends Error {

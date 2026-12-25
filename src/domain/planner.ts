@@ -277,3 +277,28 @@ export function suggestStart(blocks: readonly Block[], date: DateStr, today: Dat
 }
 
 export const endTime = (start: TimeStr, minutes: number): TimeStr => (toMinutes(start) + minutes >= DAY_MINUTES ? '24:00' : fromMinutes(toMinutes(start) + minutes));
+
+// ── Not yet timed: the list (SPEC §5c) ─────────────────────────────────────
+
+/** Something to do, jotted down before it has a day and a time. Giving it a time turns it into a task. */
+export interface PlanIdea extends SyncFields {
+  id: string;
+  title: string;
+}
+
+/** The list stays short enough to read at a glance. */
+export const MAX_IDEAS = 30;
+
+/** First rule a new list item breaks, or null. */
+export function ideaError(title: string, liveCount: number): DomainErrorCode | null {
+  const clean = title.trim();
+  if (!clean) return 'plan-title-empty';
+  if ([...clean].length > PLAN_TITLE_MAX) return 'plan-title-too-long';
+  if (liveCount >= MAX_IDEAS) return 'plan-ideas-full';
+  return null;
+}
+
+/** Where an item dropped on the timeline at `minute` starts: on the quarter hour, ending by midnight. */
+export function dropStart(minute: number, minutes = DEFAULT_BLOCK): TimeStr {
+  return fromMinutes(Math.min(Math.max(snapDown(minute), 0), DAY_MINUTES - minutes));
+}

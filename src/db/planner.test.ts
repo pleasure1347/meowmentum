@@ -4,7 +4,8 @@ import { DomainError } from '../domain/errors';
 import { createBackup, parseBackup, restoreBackup } from './backup';
 import { MeowmentumDB } from './db';
 import { loadWallet, walletTables } from './economyRepo';
-import { addClass, addTask, deleteClass, dropTask, moveTask, replanFromNow, setTaskDone, startTask, updateTask } from './plannerRepo';
+import { addClass, addIdea, addTask, deleteClass, deleteIdea, dropTask, moveTask, replanFromNow, scheduleIdea, setTaskDone, startTask, updateTask } from './plannerRepo';
+import { MAX_IDEAS } from '../domain/planner';
 
 const TODAY = '2026-12-21'; // a Monday
 const TOMORROW = '2026-12-22';
@@ -154,5 +155,43 @@ describe('real time', () => {
     await setTaskDone(db, b.id, true, TODAY, 300);
     await startTask(db, b.id, 400);
     expect((await db.planTasks.get(b.id))?.startedAt).toBeNull();
+  });
+});
+
+describe('the not-yet-timed list', () => {
+  it('jots things down (at most 30), and giving one a time turns it into a task that leaves the list', async () => {
+    const idea = await addIdea(db, '  Tidy the desk ', 5);
+    expect(idea.title).toBe('Tidy the desk');
+    expect(await code(addIdea(db, ' '))).toBe('plan-title-empty');
+
+    const task = await scheduleIdea(db, idea.id, input('Tidy the desk', '15:00'), TODAY, 9);
+    expect(task).toMatchObject({ date: TODAY, kind: 'task', start: '15:00' });
+    expect((await db.planIdeas.get(idea.id))?.deletedAt).toBe(9);
+    expect(await code(scheduleIdea(db, idea.id, input('again'), TODAY))).toBe('plan-not-found');
+
+    for (let i = 0; i < MAX_IDEAS; i++) await addIdea(db, `Idea ${i}`);
+    expect(await code(addIdea(db, 'one more'))).toBe('plan-ideas-full');
+    const first = (await db.planIdeas.toArray()).find((x) => x.title === 'Idea 0')!;
+    await deleteIdea(db, first.id);
+    expect(await code(addIdea(db, 'one more'))).toBe('ok');
+  });
+
+  it('a full day refuses it, and the item stays on the list', async () => {
+    for (const s of ['09:00', '10:00', '11:00']) await addTask(db, input(s, s), TODAY);
+    const idea = await addIdea(db, 'Later');
+    expect(await code(scheduleIdea(db, idea.id, input('Later', '15:00'), TODAY))).toBe('plan-full');
+    expect((await db.planIdeas.get(idea.id))?.deletedAt).toBeNull();
+    // Past days are refused too.
+    expect(await code(scheduleIdea(db, idea.id, { ...input('Later'), date: YESTERDAY }, TODAY))).toBe('plan-date');
+  });
+
+  it('is in backups; files without it import with an empty list', async () => {
+    await addIdea(db, 'Answer emails');
+    const backup = parseBackup(JSON.parse(JSON.stringify(await createBackup(db))));
+    expect(backup.data.planIdeas.map((x) => x.title)).toEqual(['Answer emails']);
+    const v8 = { ...backup, schemaVersion: 8, data: { ...backup.data, planIdeas: undefined } };
+    expect(parseBackup(JSON.parse(JSON.stringify(v8))).data.planIdeas).toEqual([]);
+    const broken = { ...backup, data: { ...backup.data, planIdeas: [{ ...backup.data.planIdeas[0], title: '' }] } };
+    expect(() => parseBackup(JSON.parse(JSON.stringify(broken)))).toThrow();
   });
 });

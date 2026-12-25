@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { AlertTriangle, Check, GripVertical } from 'lucide-react';
 import { useDb } from '../../db/DbContext';
 import { updateTask } from '../../db/plannerRepo';
-import { blocksFor, DAY_MINUTES, layoutBlocks, SNAP, snapDown, type PlacedBlock, type PlanClass, type PlanTask } from '../../domain/planner';
-import { fromMinutes } from '../../domain/sleep';
+import { blocksFor, DAY_MINUTES, DEFAULT_BLOCK, dropStart, layoutBlocks, SNAP, snapDown, type PlacedBlock, type PlanClass, type PlanTask } from '../../domain/planner';
+import { fromMinutes, toMinutes } from '../../domain/sleep';
 import { useI18n } from '../../i18n';
 import type { DateStr } from '../../lib/dates';
 import { MASK, usePrivateMode } from '../../lib/privacy';
 import { useReportError } from '../habit/useReportError';
+import { IDEA_MIME } from './IdeaList';
 import { usePlanActions } from './usePlanner';
 
 /** Pixels per minute: an hour is 56 px. */
@@ -44,6 +45,7 @@ export function DayTimeline({
   onEditTask,
   onEditClass,
   onAddAt,
+  onDropIdea,
 }: {
   date: DateStr;
   today: DateStr;
@@ -53,6 +55,8 @@ export function DayTimeline({
   onEditTask: (task: PlanTask) => void;
   onEditClass: (block: PlanClass) => void;
   onAddAt: (minute: number) => void;
+  /** A list item dropped at this minute (computer only). */
+  onDropIdea?: (ideaId: string, minute: number) => void;
 }) {
   const db = useDb();
   const report = useReportError();
@@ -62,6 +66,9 @@ export function DayTimeline({
   const [drag, setDrag] = useState<Drag | null>(null);
   const justDragged = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  /** Where a list item being dragged over would start. */
+  const [dropAt, setDropAt] = useState<number | null>(null);
   const isToday = date === today;
 
   const placed = useMemo(() => {
@@ -135,9 +142,36 @@ export function DayTimeline({
     updateTask(db, task.id, { title: task.title, start: fromMinutes(final.nextStart), minutes: final.nextMinutes }).catch(report);
   };
 
+  const pointerMinute = (clientY: number) => from + (clientY - (grid.current?.getBoundingClientRect().top ?? 0)) / PX;
+  const carriesIdea = (e: ReactDragEvent) => onDropIdea !== undefined && Array.from(e.dataTransfer.types).includes(IDEA_MIME);
+
   return (
-    <div ref={scroller} className="relative max-h-[68vh] overflow-y-auto rounded-2xl border border-line bg-surface" data-testid="timeline">
-      <div className="relative grid grid-cols-[3.25rem_1fr]" style={{ height: y(DAY_MINUTES) + 12 }}>
+    <div
+      ref={scroller}
+      className={`relative max-h-[68vh] overflow-y-auto rounded-2xl border bg-surface ${dropAt !== null ? 'border-accent' : 'border-line'}`}
+      data-testid="timeline"
+      onDragOver={(e) => {
+        if (!carriesIdea(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const minute = pointerMinute(e.clientY);
+        if (!Number.isFinite(minute)) return;
+        const at = toMinutes(dropStart(minute));
+        if (at !== dropAt) setDropAt(at);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
+      }}
+      onDrop={(e) => {
+        setDropAt(null);
+        const id = e.dataTransfer.getData(IDEA_MIME);
+        const minute = pointerMinute(e.clientY);
+        if (!id || !onDropIdea || !Number.isFinite(minute)) return;
+        e.preventDefault();
+        onDropIdea(id, minute);
+      }}
+    >
+      <div ref={grid} className="relative grid grid-cols-[3.25rem_1fr]" style={{ height: y(DAY_MINUTES) + 12 }}>
         {/* Hour labels and lines */}
         {hours.map((h) => (
           <div key={h} className="pointer-events-none absolute inset-x-0" style={{ top: y(h) }}>
@@ -259,6 +293,16 @@ export function DayTimeline({
             );
           })}
         </div>
+
+        {/* Where a dragged list item would land */}
+        {dropAt !== null ? (
+          <div
+            className="pointer-events-none absolute left-[3.25rem] right-2 z-10 rounded-lg border-2 border-dashed border-accent bg-accent-soft px-2 py-1 text-[12px] font-medium text-ink"
+            style={{ top: y(dropAt), height: DEFAULT_BLOCK * PX - 2 }}
+          >
+            {t('plan.ideaDropHere', { time: label(dropAt) })}
+          </div>
+        ) : null}
 
         {/* Now line */}
         {isToday && now >= from ? (

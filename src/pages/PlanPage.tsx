@@ -4,11 +4,14 @@ import { ChevronLeft, ChevronRight, Plus, RotateCcw } from 'lucide-react';
 import { PageHelp } from '../components/guide/PageHelp';
 import { BlockFormModal, type BlockForm } from '../components/planner/BlockFormModal';
 import { DayTimeline } from '../components/planner/DayTimeline';
+import { IdeaList } from '../components/planner/IdeaList';
+import { useReportError } from '../components/habit/useReportError';
 import { useNowMinutes, usePlanActions } from '../components/planner/usePlanner';
 import { Button, IconButton } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
-import { usePlanClasses, usePlanTasks } from '../db/DbContext';
-import { blocksFor, canAddTask, endTime, isTask, MAX_OPEN_TASKS, suggestStart, tasksOn, weekCount, type PlanClass } from '../domain/planner';
+import { useDb, usePlanClasses, usePlanIdeas, usePlanTasks } from '../db/DbContext';
+import { scheduleIdea } from '../db/plannerRepo';
+import { blocksFor, canAddTask, DEFAULT_BLOCK, dropStart, endTime, isTask, MAX_OPEN_TASKS, suggestStart, tasksOn, weekCount, type PlanClass, type PlanIdea } from '../domain/planner';
 import { fromMinutes, toMinutes } from '../domain/sleep';
 import { useI18n } from '../i18n';
 import { addDays, type DateStr } from '../lib/dates';
@@ -22,6 +25,9 @@ const A_MONDAY = '2026-12-21';
 export function PlanPage() {
   const tasks = usePlanTasks();
   const classes = usePlanClasses();
+  const ideas = usePlanIdeas();
+  const db = useDb();
+  const report = useReportError();
   const today = useToday();
   const now = useNowMinutes();
   const actions = usePlanActions();
@@ -43,6 +49,20 @@ export function PlanPage() {
     if (past) return toast({ message: t('error.plan-date'), tone: 'error' });
     // Three things already: the form opens on a block (a meal, a rest), which takes no slot.
     setForm({ kind: 'task', date, start, planKind: canAddTask(tasks, date) ? 'task' : 'block' });
+  };
+
+  /** Tap a list item: the form, prefilled, at the next free time. */
+  const scheduleAt = (idea: PlanIdea) => {
+    if (past) return toast({ message: t('error.plan-date'), tone: 'error' });
+    setForm({ kind: 'task', date, start: suggestStart(blocks, date, today, now), planKind: 'task', idea });
+  };
+
+  /** Drop a list item on the timeline: a half-hour task right there. */
+  const dropIdea = (id: string, minute: number) => {
+    const idea = ideas?.find((x) => x.id === id);
+    if (!idea) return;
+    if (past) return toast({ message: t('error.plan-date'), tone: 'error' });
+    scheduleIdea(db, id, { date, title: idea.title, start: dropStart(minute), minutes: DEFAULT_BLOCK }, today).catch(report);
   };
 
   const dayName = isToday ? t('plan.today') : date === addDays(today, 1) ? t('plan.tomorrow') : date === addDays(today, -1) ? t('plan.yesterday') : fmt.weekdayShort(date);
@@ -93,6 +113,8 @@ export function PlanPage() {
         </span>
       </div>
 
+      {!past ? <IdeaList ideas={ideas ?? []} onSchedule={scheduleAt} /> : null}
+
       <DayTimeline
         date={date}
         today={today}
@@ -102,6 +124,7 @@ export function PlanPage() {
         onEditTask={(task) => setForm({ kind: 'task', task, date: task.date, start: task.start })}
         onEditClass={(block) => setForm({ kind: 'class', block })}
         onAddAt={(minute) => addAt(fromMinutes(minute))}
+        onDropIdea={past ? undefined : dropIdea}
       />
       <p className="mt-2 text-[12px] leading-relaxed text-ink-3">{t('plan.timelineHint')}</p>
 

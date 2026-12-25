@@ -5,6 +5,9 @@ import {
   blocksFor,
   canAddTask,
   classesOn,
+  dropStart,
+  ideaError,
+  MAX_IDEAS,
   endTime,
   isWeekdays,
   layoutBlocks,
@@ -227,5 +230,22 @@ describe('times', () => {
   it('shows a block ending at midnight as 24:00', () => {
     expect(endTime('23:30', 30)).toBe('24:00');
     expect(endTime('10:00', 45)).toBe('10:45');
+  });
+});
+
+describe('the not-yet-timed list', () => {
+  it('needs a title, keeps the title limit, and holds at most 30', () => {
+    expect(ideaError('  ', 0)).toBe('plan-title-empty');
+    expect(ideaError('x'.repeat(81), 0)).toBe('plan-title-too-long');
+    expect(ideaError('Tidy the desk', MAX_IDEAS - 1)).toBeNull();
+    expect(ideaError('Tidy the desk', MAX_IDEAS)).toBe('plan-ideas-full');
+  });
+
+  it('an item dropped on the timeline lands on the quarter hour and ends by midnight', () => {
+    expect(dropStart(9 * 60 + 13)).toBe('09:00');
+    expect(dropStart(9 * 60 + 15)).toBe('09:15');
+    expect(dropStart(-20)).toBe('00:00');
+    expect(dropStart(23 * 60 + 50)).toBe('23:30');
+    expect(dropStart(23 * 60 + 50, 60)).toBe('23:00');
   });
 });

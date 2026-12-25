@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useDb } from '../../db/DbContext';
-import { addClass, addTask, deleteClass, deleteTask, updateClass, updateTask } from '../../db/plannerRepo';
+import { addClass, addTask, deleteClass, deleteTask, scheduleIdea, updateClass, updateTask } from '../../db/plannerRepo';
 import { DomainError, type DomainErrorCode } from '../../domain/errors';
 import { blockError, DEFAULT_BLOCK, FIRST_STEP_MAX, PLAN_FISH, type PlanClass, type PlanKind, type PlanTask } from '../../domain/planner';
 import { useI18n, type MessageKey } from '../../i18n';
@@ -15,7 +15,7 @@ const LENGTHS = [15, 30, 45, 60, 90, 120];
 const A_MONDAY = '2026-12-21';
 
 export type BlockForm =
-  | { kind: 'task'; task?: PlanTask; date: DateStr; start: string; minutes?: number; planKind?: PlanKind }
+  | { kind: 'task'; task?: PlanTask; date: DateStr; start: string; minutes?: number; planKind?: PlanKind; /** Giving a list item a time: prefilled, and it leaves the list. */ idea?: { id: string; title: string } }
   | { kind: 'class'; block?: PlanClass; start?: string; weekday?: number };
 
 const field =
@@ -46,7 +46,7 @@ export function BlockFormModal({
   const titleRef = useRef<HTMLInputElement>(null);
   const existing = form.kind === 'task' ? form.task : form.block;
 
-  const [title, setTitle] = useState(existing?.title ?? '');
+  const [title, setTitle] = useState(existing?.title ?? (form.kind === 'task' ? form.idea?.title : undefined) ?? '');
   const [start, setStart] = useState(existing?.start ?? form.start ?? '09:00');
   const [minutes, setMinutes] = useState(existing?.minutes ?? (form.kind === 'task' ? form.minutes : undefined) ?? (form.kind === 'class' ? 90 : DEFAULT_BLOCK));
   const [date, setDate] = useState<DateStr>(form.kind === 'task' ? (form.task?.date ?? form.date) : today);
@@ -70,6 +70,7 @@ export function BlockFormModal({
       if (form.kind === 'task') {
         const step = planKind === 'task' ? firstStep : '';
         if (form.task) await updateTask(db, form.task.id, { ...input, firstStep: step });
+        else if (form.idea) await scheduleIdea(db, form.idea.id, { ...input, date, kind: planKind, firstStep: step }, today);
         else await addTask(db, { ...input, date, kind: planKind, firstStep: step }, today);
       } else if (form.block) await updateClass(db, form.block.id, { ...input, weekdays });
       else await addClass(db, { ...input, weekdays });
