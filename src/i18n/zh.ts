@@ -752,11 +752,11 @@ export const zh = {
   'pwa.updateReady': '有新版本可用',
   'pwa.reload': '刷新',
 
-  'export.done': '备份已下载',
-  'import.title': '用这份备份替换当前数据？',
-  'import.body': (p: Params) => `这份备份导出于 ${p.date}，包含 ${p.habits} 个习惯。导入会替换这台设备上现在的所有数据。`,
-  'import.confirm': '替换并导入',
-  'import.done': '导入完成',
+  'export.done': '备份已保存',
+  'import.title': '把这份备份合并进来？',
+  'import.body': (p: Params) => `这份备份导出于 ${p.date}，包含 ${p.habits} 个习惯。备份里的记录会合并进这台设备：同一条记录保留较新的那份，不会删掉任何现有的记录。`,
+  'import.confirm': '合并导入',
+  'import.done': (p: Params) => `导入完成，更新了 ${p.count} 条记录`,
   'import.invalid': '这不是有效的 Meowmentum 备份文件',
   'import.newer-version': '这份备份来自更新的版本，暂时无法导入',
 

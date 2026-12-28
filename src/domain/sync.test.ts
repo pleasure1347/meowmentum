@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asIncomingRow, firstSync, pushFloor, PUSH_MARGIN_MS, resolveIncoming, type SyncRow } from './sync';
+import { asIncomingRow, FULL_PUSH_EVERY_MS, firstSync, needsFullPush, pushFloor, PUSH_MARGIN_MS, resolveIncoming, withDefaults, type SyncRow } from './sync';
 
 const habit = (updatedAt: number, name = 'Water'): SyncRow => ({ id: 'h1', name, updatedAt });
 
@@ -41,7 +41,7 @@ describe('resolveIncoming', () => {
 
 describe('asIncomingRow', () => {
   it('accepts an object whose key matches and has updatedAt', () => {
-    expect(asIncomingRow('habits', 'h1', habit(1))).toEqual(habit(1));
+    expect(asIncomingRow('habits', 'h1', habit(1))).toMatchObject(habit(1));
     expect(asIncomingRow('kv', 'sleepGoal', { key: 'sleepGoal', value: 1, updatedAt: 1 })).not.toBeNull();
   });
 
@@ -67,5 +67,30 @@ describe('firstSync', () => {
     expect(firstSync(false, true)).toBe('pull');
     expect(firstSync(true, false)).toBe('upload');
     expect(firstSync(true, true)).toBe('ask');
+  });
+});
+
+describe('withDefaults', () => {
+  it('fills in fields that an older device did not have, keeping everything else', () => {
+    expect(withDefaults('habits', habit(1))).toEqual({ ...habit(1), autoCheck: null, focusGoal: null, private: false, reminder: null });
+    expect(withDefaults('habits', { ...habit(1), private: true, focusGoal: 2 })).toMatchObject({ private: true, focusGoal: 2 });
+    expect(withDefaults('journal', { id: 'j', updatedAt: 1 })).toEqual({ id: 'j', updatedAt: 1, tags: [] });
+    expect(withDefaults('planTasks', { id: 't', updatedAt: 1 })).toEqual({ id: 't', updatedAt: 1, kind: 'task', firstStep: '', startedAt: null });
+    // A newer device's extra fields survive.
+    expect(withDefaults('ledger', { id: 'l', updatedAt: 1, future: 'x' })).toEqual({ id: 'l', updatedAt: 1, future: 'x' });
+  });
+
+  it('applies to rows arriving from the cloud', () => {
+    expect(asIncomingRow('planTasks', 't', { id: 't', updatedAt: 1 })).toMatchObject({ startedAt: null, kind: 'task' });
+  });
+});
+
+describe('needsFullPush', () => {
+  it('offers every row once a day, and again when the clock went back', () => {
+    expect(needsFullPush(undefined, 1000)).toBe(true);
+    expect(needsFullPush(null, 1000)).toBe(true);
+    expect(needsFullPush(1000, 1000 + FULL_PUSH_EVERY_MS - 1)).toBe(false);
+    expect(needsFullPush(1000, 1000 + FULL_PUSH_EVERY_MS)).toBe(true);
+    expect(needsFullPush(1000, 999)).toBe(true);
   });
 });

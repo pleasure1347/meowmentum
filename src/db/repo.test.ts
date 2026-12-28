@@ -176,7 +176,8 @@ describe('backup', () => {
     const other = new MeowmentumDB(`test-${crypto.randomUUID()}`);
     await createHabit(other, input({ name: 'Old data' }), TODAY);
     await restoreBackup(other, backup);
-    expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Deep work', 'Water', '早睡']);
+    // Merged in: the record that was only here stays.
+    expect((await other.habits.toArray()).map((x) => x.name).sort()).toEqual(['Deep work', 'Old data', 'Water', '早睡']);
     expect(await other.completions.count()).toBe(3);
     expect(await other.sleep.toArray()).toEqual(await db.sleep.toArray());
     expect(await other.focusSessions.toArray()).toEqual(await db.focusSessions.toArray());
@@ -185,6 +186,26 @@ describe('backup', () => {
     expect(await loadSleepGoal(other)).toEqual({ bedtime: '23:30', minutes: 450 });
     expect(await loadWallet(other)).toEqual(await loadWallet(db));
     await other.delete();
+  });
+
+  it('merging a backup never removes a record; each one keeps its newer copy', async () => {
+    const kept = await createHabit(db, input({ name: 'Water' }), TODAY, 1000);
+    const renamed = await createHabit(db, input({ name: 'Read' }), TODAY, 1000);
+    const removed = await createHabit(db, input({ name: 'Run' }), TODAY, 1000);
+    const backup = parseBackup(JSON.parse(JSON.stringify(await createBackup(db))));
+
+    // After the backup: one rename, one delete, one habit lost from this device, one new.
+    await updateHabit(db, renamed.id, input({ name: 'Read more' }), TODAY, 2000);
+    await deleteHabit(db, removed.id, 2000);
+    await db.habits.delete(kept.id);
+    const added = await createHabit(db, input({ name: 'Stretch' }), TODAY, 3000);
+
+    expect(await restoreBackup(db, backup)).toBe(1);
+    const byId = async (id: string) => db.habits.get(id);
+    expect(await byId(kept.id)).toEqual(kept);
+    expect((await byId(renamed.id))?.name).toBe('Read more');
+    expect((await byId(removed.id))?.deletedAt).toBe(2000);
+    expect((await byId(added.id))?.name).toBe('Stretch');
   });
 
   it('rejects foreign, malformed and newer files', () => {

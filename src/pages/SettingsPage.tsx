@@ -58,7 +58,8 @@ import { HabitName } from '../components/habit/HabitName';
 import { openTour } from '../components/guide/tour';
 import { InstallDialog } from '../components/install/InstallDialog';
 import { SyncPanel } from '../components/sync/SyncPanel';
-import { pushEverythingNextSync, useSync } from '../sync/SyncProvider';
+import { resyncEverythingNextSync, useSync } from '../sync/SyncProvider';
+import { saveFile } from '../lib/saveFile';
 
 const LAST_EXPORT_KEY = 'purrsist.lastExportAt';
 
@@ -830,7 +831,8 @@ function OpenAtLoginSwitch() {
 
 function DataSection() {
   const db = useDb();
-  const syncedUser = useSync().session !== null;
+  const sync = useSync();
+  const syncedUser = sync.session !== null;
   const today = useToday();
   const toast = useToast();
   const reportError = useReportError();
@@ -853,12 +855,8 @@ function DataSection() {
   const exportBackup = async () => {
     try {
       const backup = await createBackup(db);
-      const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = backupFileName(today);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const file = new File([JSON.stringify(backup, null, 2)], backupFileName(today), { type: 'application/json' });
+      if (!(await saveFile(file))) return;
       const now = Date.now();
       localStorage.setItem(LAST_EXPORT_KEY, String(now));
       setLastExport(now);
@@ -926,7 +924,6 @@ function DataSection() {
 
       {pendingImport ? (
         <ConfirmDialog
-          tone="danger"
           title={t('import.title')}
           body={t('import.body', {
             date: fmt.dateTime(Date.parse(pendingImport.exportedAt)),
@@ -936,9 +933,10 @@ function DataSection() {
           onClose={() => setPendingImport(null)}
           onConfirm={async () => {
             try {
-              await restoreBackup(db, pendingImport);
-              pushEverythingNextSync();
-              toast({ message: t('import.done') });
+              const changed = await restoreBackup(db, pendingImport);
+              resyncEverythingNextSync();
+              sync.syncNow();
+              toast({ message: t('import.done', { count: changed }) });
             } catch (error) {
               reportError(error);
             }

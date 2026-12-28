@@ -6,6 +6,7 @@ import { isMoodLevel, isMoodTag, type JournalEntry } from '../domain/journal';
 import { blockError, ideaError, isPlanKind, isWeekdays, type PlanClass, type PlanIdea, type PlanTask } from '../domain/planner';
 import { isTimeStr, SLEEP_QUALITIES, type SleepRecord } from '../domain/sleep';
 import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
+import { resolveIncoming, rowKey, SYNC_TABLES, withDefaults, type SyncRow, type SyncTable } from '../domain/sync';
 import type { MeowmentumDB } from './db';
 
 // The app's first name. Kept as the file format's id so older backups still import.
@@ -267,39 +268,49 @@ export function parseBackup(raw: unknown): BackupFile {
   ) {
     throw new BackupError('invalid');
   }
-  // Habits from before v3 have no autoCheck field (before v4, no focusGoal; before v5, no private / reminder).
-  const normalized = habits.map((h) => ({
-    ...h,
-    autoCheck: h.autoCheck ?? null,
-    focusGoal: h.focusGoal ?? null,
-    private: h.private ?? false,
-    reminder: h.reminder ?? null,
-  }));
+  // Files from older versions lack fields added since; they get the same defaults as rows from an older device.
+  const fill = <T extends object>(table: SyncTable, rows: T[]): T[] => rows.map((row) => withDefaults(table, row as T & Record<string, unknown>));
   return {
     app: BACKUP_APP,
     schemaVersion: raw.schemaVersion,
     exportedAt: raw.exportedAt,
-    data: { habits: normalized, completions, kv, checkIns, ledger, sleep, focusSessions, journal: journal.map((e) => ({ ...e, tags: e.tags ?? [] })), planTasks: planTasks.map((x) => ({ ...x, kind: x.kind ?? 'task', firstStep: x.firstStep ?? '', startedAt: x.startedAt ?? null })), planClasses, planIdeas },
+    data: {
+      habits: fill('habits', habits),
+      completions,
+      kv,
+      checkIns,
+      ledger,
+      sleep,
+      focusSessions,
+      journal: fill('journal', journal),
+      planTasks: fill('planTasks', planTasks),
+      planClasses,
+      planIdeas,
+    },
   };
 }
 
-/** Replace everything on this device with the backup, atomically. */
-export async function restoreBackup(db: MeowmentumDB, backup: BackupFile) {
-  const tables = [db.habits, db.completions, db.kv, db.checkIns, db.ledger, db.sleep, db.focusSessions, db.journal, db.planTasks, db.planClasses, db.planIdeas];
+/**
+ * Merge a backup into this device (SPEC §11): each record keeps whichever copy
+ * is newer, the same rule sync uses, so restoring never removes a record. A
+ * record deleted after the backup was made stays deleted (its tombstone is
+ * newer); one missing here comes back. Returns how many records changed.
+ */
+export async function restoreBackup(db: MeowmentumDB, backup: BackupFile, now = Date.now()): Promise<number> {
+  const tables = SYNC_TABLES.map((name) => db.table<SyncRow, string>(name));
+  let changed = 0;
   await db.transaction('rw', tables, async () => {
-    await Promise.all(tables.map((t) => t.clear()));
-    await db.habits.bulkPut(backup.data.habits);
-    await db.completions.bulkPut(backup.data.completions);
-    await db.kv.bulkPut(backup.data.kv);
-    await db.checkIns.bulkPut(backup.data.checkIns);
-    await db.ledger.bulkPut(backup.data.ledger);
-    await db.sleep.bulkPut(backup.data.sleep);
-    await db.focusSessions.bulkPut(backup.data.focusSessions);
-    await db.journal.bulkPut(backup.data.journal);
-    await db.planTasks.bulkPut(backup.data.planTasks);
-    await db.planClasses.bulkPut(backup.data.planClasses);
-    await db.planIdeas.bulkPut(backup.data.planIdeas);
+    for (const name of SYNC_TABLES) {
+      const table = db.table<SyncRow, string>(name);
+      const rows = backup.data[name] as unknown as SyncRow[];
+      if (rows.length === 0) continue;
+      const local = await table.bulkGet(rows.map((row) => String(rowKey(name, row))));
+      const next = rows.flatMap((row, i) => resolveIncoming(name, local[i], row, now) ?? []);
+      await table.bulkPut(next);
+      changed += next.length;
+    }
   });
+  return changed;
 }
 
 export const backupFileName = (date: string) => `meowmentum-backup-${date}.json`;

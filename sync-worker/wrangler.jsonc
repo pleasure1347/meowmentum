@@ -9,6 +9,8 @@
     "bindings": [{ "name": "SYNC", "class_name": "SyncOwner" }]
   },
   // SQLite-backed Durable Objects: the kind the Workers Free plan allows.
+  // The synced data lives in this class. Redeploying keeps it; never rename the
+  // class or add a "deleted_classes" migration, which would erase it.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncOwner"] }],
   "vars": {
     // Browser origins that may call the API: the public site, the local app (4747), testing (4748, dev), the Windows app.

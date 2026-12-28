@@ -1,5 +1,5 @@
 import type { Table } from 'dexie';
-import { asIncomingRow, isSyncTable, pushFloor, resolveIncoming, rowKey, SYNC_TABLES, type SyncRow, type SyncTable } from '../domain/sync';
+import { asIncomingRow, isSyncTable, needsFullPush, pushFloor, resolveIncoming, rowKey, SYNC_TABLES, SYNC_TABLES_KEY, type SyncRow, type SyncTable } from '../domain/sync';
 import type { MeowmentumDB } from './db';
 
 /**
@@ -20,7 +20,7 @@ export interface RemoteRow {
 
 export type OutgoingRow = Omit<RemoteRow, 'rev'>;
 
-/** The cloud, as the engine needs it (Supabase in the app, a fake in tests). */
+/** The cloud, as the engine needs it (the sync Worker in the app, a fake in tests). */
 export interface SyncRemote {
   push(rows: OutgoingRow[]): Promise<void>;
   /** Rows with rev > afterRev, in rev order, at most `limit`. */
@@ -33,6 +33,10 @@ export interface SyncCursor {
   storeId: string;
   lastRev: number;
   pushedAt: number | null;
+  /** The table list `lastRev` was reached with (SYNC_TABLES_KEY); a different list pulls everything again. */
+  tables?: string;
+  /** When every row was last offered to the cloud (see needsFullPush). */
+  fullPushAt?: number | null;
 }
 
 const PUSH_BATCH = 500;
@@ -78,7 +82,9 @@ export async function syncOnce(db: MeowmentumDB, remote: SyncRemote, cursor: Syn
   const pushStartedAt = now();
   // Pull first: merged rows (seen milestones) must be merged here before the
   // server's last-write-wins sees them, or one device's ids would be lost.
-  let lastRev = cursor.lastRev;
+  // An update that added tables starts the pull over, so rows this device
+  // skipped before (tables it didn't know) arrive now.
+  let lastRev = cursor.tables === SYNC_TABLES_KEY ? cursor.lastRev : 0;
   for (;;) {
     const page = await remote.pull(lastRev, PULL_PAGE);
     if (page.length === 0) break;
@@ -87,9 +93,10 @@ export async function syncOnce(db: MeowmentumDB, remote: SyncRemote, cursor: Syn
     if (page.length < PULL_PAGE) break;
   }
 
-  const outgoing = await changedRows(db, cursor.pushedAt);
+  const full = cursor.pushedAt === null || needsFullPush(cursor.fullPushAt, pushStartedAt);
+  const outgoing = await changedRows(db, full ? null : cursor.pushedAt);
   for (let i = 0; i < outgoing.length; i += PUSH_BATCH) await remote.push(outgoing.slice(i, i + PUSH_BATCH));
-  return { storeId: cursor.storeId, lastRev, pushedAt: pushStartedAt };
+  return { storeId: cursor.storeId, lastRev, pushedAt: pushStartedAt, tables: SYNC_TABLES_KEY, fullPushAt: full ? pushStartedAt : (cursor.fullPushAt ?? null) };
 }
 
 /**
@@ -99,5 +106,6 @@ export async function syncOnce(db: MeowmentumDB, remote: SyncRemote, cursor: Syn
 export async function replaceWithCloud(db: MeowmentumDB, remote: SyncRemote, storeId: string, now: () => number = Date.now): Promise<SyncCursor> {
   const tables = Object.values(tablesOf(db));
   await db.transaction('rw', tables, () => Promise.all(tables.map((t) => t.clear())));
-  return syncOnce(db, remote, { storeId, lastRev: 0, pushedAt: now() }, now);
+  const start = now();
+  return syncOnce(db, remote, { storeId, lastRev: 0, pushedAt: start, tables: SYNC_TABLES_KEY, fullPushAt: start }, now);
 }

@@ -59,11 +59,15 @@ function writeCursor(cursor: StoredCursor | null) {
   }
 }
 
-/** After a backup is restored, offer every row to the cloud again (the server still keeps whichever copy is newer). */
-export function pushEverythingNextSync() {
+/**
+ * After a backup is merged in: pull every cloud row again and offer every
+ * local row back, so this device and the cloud end up with the newest copy
+ * of everything (the server still keeps whichever copy is newer).
+ */
+export function resyncEverythingNextSync() {
   try {
     const saved = JSON.parse(localStorage.getItem(CURSOR_KEY) ?? 'null') as StoredCursor | null;
-    if (saved) writeCursor({ ...saved, pushedAt: null });
+    if (saved) writeCursor({ ...saved, lastRev: 0, pushedAt: null });
   } catch {
     // nothing saved: the next sync pushes everything anyway
   }

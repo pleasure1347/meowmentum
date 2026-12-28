@@ -758,12 +758,12 @@ export const en: Record<keyof typeof zh, Entry> = {
   'pwa.updateReady': 'A new version is available',
   'pwa.reload': 'Reload',
 
-  'export.done': 'Backup downloaded',
-  'import.title': 'Replace current data with this backup?',
+  'export.done': 'Backup saved',
+  'import.title': 'Merge this backup in?',
   'import.body': (p: Params) =>
-    `This backup was exported on ${p.date} and holds ${p.habits} habits. Importing replaces all data on this device.`,
-  'import.confirm': 'Replace and import',
-  'import.done': 'Import complete',
+    `This backup was exported on ${p.date} and holds ${p.habits} habits. Its records are merged into this device: for each record the newer copy stays, and no existing record is removed.`,
+  'import.confirm': 'Merge and import',
+  'import.done': (p: Params) => `Import complete: ${p.count} records updated`,
   'import.invalid': 'This is not a valid Meowmentum backup file',
   'import.newer-version': 'This backup comes from a newer version and cannot be imported yet',
 

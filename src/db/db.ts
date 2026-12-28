@@ -8,7 +8,9 @@ import type { CheckIn, Completion, Habit, KeyValue } from '../domain/types';
 
 /**
  * Local-first store. Every row is sync-ready (UUID / deterministic ids,
- * updatedAt, soft deletes) so Supabase sync can be layered on later.
+ * updatedAt, soft deletes) for the sync Worker (src/db/sync.ts).
+ * Upgrades only ever add tables or fill in new fields: no version may drop a
+ * table or remove rows (src/db/upgrade.test.ts opens old databases).
  * A separate database name (e.g. a demo DB) never touches real data.
  */
 export class MeowmentumDB extends Dexie {
@@ -93,3 +95,18 @@ export class MeowmentumDB extends Dexie {
 
 export const isAlive = <T extends { deletedAt: number | null }>(row: T | undefined): row is T =>
   row !== undefined && row.deletedAt === null;
+
+/**
+ * A newer version of the app, open in another tab or window, wants to upgrade
+ * the database. This tab closes its connection and reloads into the new
+ * version, instead of staying open on a closed database where new entries
+ * would fail to save. Deleting a database (the demo) is left to Dexie.
+ */
+export function reloadWhenUpgradedElsewhere(db: Dexie, reload: () => void = () => location.reload()) {
+  db.on('versionchange', (event) => {
+    if (event.newVersion === null) return undefined;
+    db.close();
+    reload();
+    return false;
+  });
+}
