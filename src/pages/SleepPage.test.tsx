@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionGlobalConfig } from 'motion/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MeowmentumDB } from '../db/db';
 import { saveSleep } from '../db/sleepRepo';
 import { addDays, toDateStr } from '../lib/dates';
@@ -17,6 +17,7 @@ beforeAll(() => {
 
 afterEach(async () => {
   cleanup();
+  vi.useRealTimers();
   await db?.delete();
   db = undefined;
 });
@@ -65,6 +66,10 @@ describe('Sleep page', () => {
   });
 
   it('draws the range, the tiles, every chart and the night list', async () => {
+    // Mid-month, so the five recent nights share one month whatever today is.
+    // Only the clock is fake: timers stay real so the screens keep updating.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 20, 12));
     const user = userEvent.setup();
     const app = renderApp('/sleep');
     db = app.db;

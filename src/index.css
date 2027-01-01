@@ -151,6 +151,16 @@
   [role='button']:not([aria-disabled='true']) {
     cursor: pointer;
   }
+
+  /* iOS Safari restyles date and time inputs that keep their native look:
+     padding 0 0.5em, box-sizing: content-box and a min-width for the longest
+     date, unless the width is a fixed length. With w-full they grow past their
+     box (the sleep form's times overlapped; dates ran off the card). Without
+     the native look it leaves them alone, and tapping still opens the picker. */
+  input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
 
 /* Pixel font (Fusion Pixel, OFL). It is drawn on a 12px grid, so only sizes

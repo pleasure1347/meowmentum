@@ -6,6 +6,10 @@ import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UpdateStore, type UpdateNews, type UpdateStatus } from '../../lib/updates';
 import { renderApp } from '../../test/renderApp';
+import packageJson from '../../../package.json?raw';
+
+/** The one place the version lives (CLAUDE.md, Releases). */
+const pkg = JSON.parse(packageJson) as { version: string };
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -47,7 +51,7 @@ describe('Settings · 检查更新', () => {
     const fake = fakeUpdates();
     renderApp('/settings', undefined, { updates: fake.store });
     expect(await screen.findByText(`版本 ${__APP_VERSION__}`)).toBeTruthy();
-    expect(__APP_VERSION__).toBe('0.2.0');
+    expect(__APP_VERSION__).toBe(pkg.version);
 
     await user.click(about().getByRole('button', { name: '检查更新' }));
     expect(about().getByRole('status').textContent).toBe('正在检查更新…');
