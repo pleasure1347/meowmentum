@@ -73,10 +73,13 @@ export function CheckInCard({ companion, onCheckedIn, onSpend }: CheckInCardProp
   };
 
   return (
-    <section aria-label={t('checkin.title')} className="relative overflow-hidden rounded-3xl border border-line bg-surface">
-      <div className="flex items-center gap-4 p-5 sm:gap-6 sm:p-6">
-        {companion ? <div className="shrink-0">{companion}</div> : null}
-        <div className="min-w-0 flex-1">
+    // A container: on a narrow card (a phone, or the right column on a computer) the cat
+    // shrinks and the check-in row gets tighter, so nothing runs past the edge (index.css).
+    <section aria-label={t('checkin.title')} className="@container relative overflow-hidden rounded-3xl border border-line bg-surface">
+      <div className={`checkin-grid grid items-center gap-x-3 p-4 @sm:gap-x-4 @sm:p-5 @md:gap-x-6 @md:p-6 ${companion ? '' : 'checkin-grid-solo'}`}>
+        {/* 3/4 size keeps the pixels whole: 4 px per art pixel becomes 3. */}
+        {companion ? <div className="[grid-area:cat] @max-sm:[zoom:0.75]">{companion}</div> : null}
+        <div className="min-w-0 [grid-area:text]">
           <p className="text-[13px] text-ink-2">{t('checkin.title')}</p>
           <p className="mt-1 text-[17px] font-semibold text-ink">
             {streak > 0 ? t('checkin.streak', { n: streak }) : t('checkin.noStreak')}
@@ -88,48 +91,48 @@ export function CheckInCard({ companion, onCheckedIn, onSpend }: CheckInCardProp
                 ? t('checkin.bonusToday', { fish: checkInReward(upcoming) })
                 : nextBonusText(t, streak)}
           </p>
+        </div>
 
-          <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {todayRecord ? (
-              <p className="flex h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-[color-mix(in_oklab,var(--clover)_12%,transparent)] px-4 text-sm font-medium text-ink">
-                <Check size={18} className="text-clover" strokeWidth={3} />
-                {t('checkin.done')}
-                <span className="sr-only">{t('checkin.earned', { fish: todayRecord.fish })}</span>
-                <span aria-hidden className="flex items-center gap-1 text-ink-2">
-                  · +{todayRecord.fish} <Fish scale={1} />
-                </span>
-              </p>
-            ) : (
-              <Button variant="primary" size="lg" onClick={doCheckIn} disabled={busy}>
-                {t('checkin.button')}
-                <span className="flex items-center gap-1 rounded-md bg-black/15 px-1.5 py-0.5 text-[13px]">
-                  +{checkInReward(upcoming)} <Fish scale={1} />
-                </span>
-              </Button>
-            )}
-            <span className="text-[12px] text-ink-3">
-              {todayRecord?.clover
-                ? t('checkin.cloverToday')
-                : todayRecord
-                  ? t('checkin.cloverChanceTomorrow', { pct: chancePct(cloverChance(streak + 1), locale) })
-                  : t('checkin.cloverChance', { pct: chancePct(cloverChance(upcoming), locale) })}
-            </span>
+        <div className="relative mt-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 [grid-area:actions]">
+          {todayRecord ? (
+            <p className="flex h-11 max-w-full items-center gap-1.5 whitespace-nowrap rounded-xl bg-[color-mix(in_oklab,var(--clover)_12%,transparent)] px-3 text-sm font-medium text-ink @sm:gap-2 @sm:px-4">
+              <Check size={18} className="shrink-0 text-clover" strokeWidth={3} />
+              {t('checkin.done')}
+              <span className="sr-only">{t('checkin.earned', { fish: todayRecord.fish })}</span>
+              <span aria-hidden className="flex shrink-0 items-center gap-1 text-ink-2">
+                · +{todayRecord.fish} <Fish scale={1} />
+              </span>
+            </p>
+          ) : (
+            <Button variant="primary" size="lg" onClick={doCheckIn} disabled={busy}>
+              {t('checkin.button')}
+              <span className="flex items-center gap-1 rounded-md bg-black/15 px-1.5 py-0.5 text-[13px]">
+                +{checkInReward(upcoming)} <Fish scale={1} />
+              </span>
+            </Button>
+          )}
+          <span className="whitespace-nowrap text-[12px] text-ink-3">
+            {todayRecord?.clover
+              ? t('checkin.cloverToday')
+              : todayRecord
+                ? t('checkin.cloverChanceTomorrow', { pct: chancePct(cloverChance(streak + 1), locale) })
+                : t('checkin.cloverChance', { pct: chancePct(cloverChance(upcoming), locale) })}
+          </span>
 
-            <AnimatePresence>
-              {burst ? (
-                <motion.span
-                  key={burst.key}
-                  aria-hidden
-                  className="pixel pixel-24 pointer-events-none absolute -top-2 left-4 text-clover"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: reduceMotion ? 0 : -30 }}
-                  transition={{ duration: 1.2, ease: 'easeOut' }}
-                >
-                  +{burst.fish}
-                </motion.span>
-              ) : null}
-            </AnimatePresence>
-          </div>
+          <AnimatePresence>
+            {burst ? (
+              <motion.span
+                key={burst.key}
+                aria-hidden
+                className="pixel pixel-24 pointer-events-none absolute -top-2 left-4 text-clover"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: [0, 1, 1, 0], y: reduceMotion ? 0 : -30 }}
+                transition={{ duration: 1.2, ease: 'easeOut' }}
+              >
+                +{burst.fish}
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -175,10 +178,10 @@ function GapRow({ gap, wallet, onFill }: { gap: number; wallet: Wallet; onFill: 
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   if (gap > MAX_CARDS) {
-    return <p className="border-t border-line px-5 py-3 text-[13px] text-ink-3 sm:px-6">{t('checkin.gapTooLong', { n: gap })}</p>;
+    return <p className="border-t border-line px-4 py-3 text-[13px] text-ink-3 @sm:px-5 @md:px-6">{t('checkin.gapTooLong', { n: gap })}</p>;
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2/50 px-5 py-3 sm:px-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-2/50 px-4 py-3 @sm:px-5 @md:px-6">
       <p className="text-[13px] text-ink-2">{t('checkin.gap', { n: gap })}</p>
       <Button
         size="sm"
@@ -202,7 +205,7 @@ function WalletRow({ wallet, onBuy }: { wallet: Wallet; onBuy: () => Promise<voi
   const [busy, setBusy] = useState(false);
   const block = buyCardBlock(wallet);
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-5 py-3 sm:px-6" aria-label={t('wallet.label')} role="group">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-4 py-3 @sm:px-5 @md:px-6" aria-label={t('wallet.label')} role="group">
       <WalletItem icon={<Fish scale={2} />} label={t('wallet.fish')} value={String(wallet.fish)} rolling={wallet.fish} />
       <WalletItem icon={<Clover scale={1} />} label={t('wallet.clovers')} value={String(wallet.clovers)} />
       <WalletItem

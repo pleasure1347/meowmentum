@@ -455,3 +455,28 @@ button:hover .private-name .private-mask,
   background-color: var(--surface-2);
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px);
 }
+
+/*
+ * Check-in card (CheckInCard.tsx): the cat beside the text, the check-in row under
+ * the text. On the narrowest cards (small phones) that row moves under both and
+ * gets the full width, so the "checked in · +fish" chip never runs past the edge.
+ */
+.checkin-grid {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'cat text'
+    'cat actions';
+}
+.checkin-grid-solo {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'text'
+    'actions';
+}
+@container (width < 21rem) {
+  .checkin-grid:not(.checkin-grid-solo) {
+    grid-template-areas:
+      'cat text'
+      'actions actions';
+  }
+}

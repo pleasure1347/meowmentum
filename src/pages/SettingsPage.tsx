@@ -60,6 +60,7 @@ import { InstallDialog } from '../components/install/InstallDialog';
 import { SyncPanel } from '../components/sync/SyncPanel';
 import { resyncEverythingNextSync, useSync } from '../sync/SyncProvider';
 import { saveFile } from '../lib/saveFile';
+import { UpdateCheck } from '../components/updates/UpdateCheck';
 
 const LAST_EXPORT_KEY = 'purrsist.lastExportAt';
 
@@ -1097,9 +1098,7 @@ function AboutSection() {
   const { t } = useI18n();
   return (
     <Section id="about" title={t('settings.about')}>
-      <p className="text-sm text-ink">
-        {t('app.name')} · <span className="text-ink-2">{t('settings.version', { v: __APP_VERSION__ })}</span>
-      </p>
+      <UpdateCheck />
       <a
         href={`${import.meta.env.BASE_URL}licenses/README.txt`}
         target="_blank"

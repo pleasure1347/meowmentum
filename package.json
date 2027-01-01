@@ -1,7 +1,7 @@
 {
   "name": "meowmentum",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "A cozy habit tracker with a pixel-art cat companion.",
   "author": "LeeJunYin",
@@ -24,20 +24,14 @@
     "sync:deploy": "node node_modules/wrangler/bin/wrangler.js deploy -c sync-worker/wrangler.jsonc"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@discord/embedded-app-sdk": "^2.5.0",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "@fontsource/fusion-pixel-12px-proportional-sc": "^5.3.1",
-    "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
-    "lucide-react": "^1.89.0",
-    "motion": "^15.0.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router": "^8.5.3"
-  },
-  "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261216.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -46,17 +40,29 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
     "playwright-core": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.175.0"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   },
   "build": {
     "appId": "com.pleasure1347.meowmentum",
@@ -67,8 +73,7 @@
     "files": [
       "desktop/**",
       "dist/**",
-      "package.json",
-      "!node_modules/**"
+      "package.json"
     ],
     "electronLanguages": [
       "en-US",
@@ -85,6 +90,13 @@
       "shortcutName": "Meowmentum",
       "artifactName": "Meowmentum-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "pleasure1347",
+        "repo": "meowmentum"
+      }
+    ]
   }
 }

@@ -755,8 +755,14 @@ export const en: Record<keyof typeof zh, Entry> = {
   'wall.medalLabel': (p: Params) => `${p.name}: ${p.status}`,
 
   'pwa.offlineReady': 'Ready to work offline',
-  'pwa.updateReady': 'A new version is available',
-  'pwa.reload': 'Reload',
+  'updates.check': 'Check for updates',
+  'updates.checking': 'Checking for updates…',
+  'updates.latest': "You're on the latest version",
+  'updates.downloading': (p: Params) => `Downloading the new version… ${p.pct}`.trimEnd(),
+  'updates.ready': 'A new version is available',
+  'updates.apply': 'Update',
+  'updates.offline': "You're offline. Connect and try again.",
+  'updates.failed': "Couldn't check for updates. Try again later.",
 
   'export.done': 'Backup saved',
   'import.title': 'Merge this backup in?',

@@ -14,6 +14,15 @@ Personal habit tracker (desktop + iPhone PWA) that doubles as a portfolio piece.
 - Talk in Simplified Chinese; code, identifiers and commit messages stay in English.
 - Work phase by phase (`SPEC.md` §14). A phase is done when its features work end to end and `npm test` and `npm run build` both pass. Then report, tick the phase under 进度 in `SPEC.md`, and wait for the user's go-ahead before starting the next phase.
 
+## Releases
+
+每次 update 三边一起出、同一个版本号: the website, the phone PWA and the Windows app ship together under one version (`SPEC.md` §13).
+
+- The version lives only in `package.json`. Raise it in every push to `main` that changes the app; CI stops on a version already released.
+- `.github/workflows/release.yml` releases both or neither: the website and the GitHub Release (installer, `.blockmap`, `latest.yml`) go live together. Keep that property in any change to it.
+- Updates replace program files only; user data (IndexedDB, `%APPDATA%\Meowmentum`) carries over as is. The Windows app's name, appId and `app://meowmentum` origin decide where its data lives, so they stay fixed (`src/lib/desktopIdentity.test.ts` guards them).
+- A new version waits until the user presses 更新.
+
 ## Privacy (public repo)
 
 Personal data lives only on the user's devices and in their Supabase project. Before every commit, read the staged diff and confirm it holds only code, original assets, and licensed fonts/audio with attribution. Check specifically for: real habit names or other personal data, any email other than the GitHub noreply address, `.env*` contents, the Supabase `service_role` key, files from `design-inspo/`, backup/export JSON. Demo and seed data use generic habits (water, reading, exercise).

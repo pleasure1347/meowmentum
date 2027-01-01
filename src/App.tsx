@@ -5,7 +5,6 @@ import { AppUpdates } from './components/AppUpdates';
 import { FirstVisitGate } from './components/landing/FirstVisitGate';
 import { MeowmentumDB, reloadWhenUpgradedElsewhere } from './db/db';
 import { DEMO_DB_NAME, IS_DEMO } from './lib/demo';
-import { IS_DESKTOP_APP } from './lib/desktop';
 import { routes } from './routes';
 
 /** The real database, or in a demo tab a separate one with made-up data. */
@@ -19,8 +18,8 @@ export function App() {
       <FirstVisitGate db={db}>
         <RouterProvider router={router} />
       </FirstVisitGate>
-      {/* The Windows app updates by installer, not by service worker. */}
-      {IS_DESKTOP_APP ? null : <AppUpdates />}
+      {/* New versions: the service worker on the web, electron-updater in the Windows app. */}
+      <AppUpdates />
     </AppProviders>
   );
 }

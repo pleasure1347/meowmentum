@@ -749,8 +749,14 @@ export const zh = {
   'wall.medalLabel': (p: Params) => `${p.name}：${p.status}`,
 
   'pwa.offlineReady': '已经可以离线使用了',
-  'pwa.updateReady': '有新版本可用',
-  'pwa.reload': '刷新',
+  'updates.check': '检查更新',
+  'updates.checking': '正在检查更新…',
+  'updates.latest': '已经是最新版',
+  'updates.downloading': (p: Params) => `正在下载新版本… ${p.pct}`.trimEnd(),
+  'updates.ready': '有新版本可用',
+  'updates.apply': '更新',
+  'updates.offline': '没有网络，连上网再试',
+  'updates.failed': '检查失败，稍后再试',
 
   'export.done': '备份已保存',
   'import.title': '把这份备份合并进来？',

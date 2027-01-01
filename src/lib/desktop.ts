@@ -1,7 +1,11 @@
+import type { DesktopUpdates } from './updates';
+
 /** What the Windows app (desktop/preload.cjs) hands the page. */
 export interface DesktopBridge {
   getOpenAtLogin(): Promise<boolean>;
   setOpenAtLogin(on: boolean): Promise<boolean>;
+  /** Updates from GitHub Releases (electron-updater); missing in a shell from before 0.2.0. */
+  updates?: DesktopUpdates;
 }
 
 /** The desktop shell, or null in a browser / home-screen app. */
